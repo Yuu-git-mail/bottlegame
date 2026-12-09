@@ -37,18 +37,18 @@
   var input = { l: false, r: false, j: false };
   // むずかしさとアイテム
   var MODES = {
-    easy:   { name: 'かんたん', start: { jump2: 0, slow: 0, stop: 0 }, unlimited: true, itemRate: 0 },
-    normal: { name: 'ふつう', start: { jump2: 3, slow: 1, stop: 1 }, unlimited: false, itemRate: 0.09 },
-    hard:   { name: 'むずかしい', start: { jump2: 1, slow: 0, stop: 0 }, unlimited: false, itemRate: 0.025 }
+    easy:   { name: 'かんたん', start: { jump2: 0, slow: 0, stop: 0, back: 0 }, unlimited: true, itemRate: 0 },
+    normal: { name: 'ふつう', start: { jump2: 3, slow: 1, stop: 1, back: 2 }, unlimited: false, itemRate: 0.09 },
+    hard:   { name: 'むずかしい', start: { jump2: 1, slow: 0, stop: 0, back: 0 }, unlimited: false, itemRate: 0.025 }
   };
-  var ITEMS = { jump2: { name: '2だんジャンプ', c: '#ffd93d' }, slow: { name: 'スロー', c: '#9fe3ff' }, stop: { name: 'ストップ', c: '#b28dff' } };
-  var mode = 'normal', inv = { jump2: 0, slow: 0, stop: 0 }, pickups = [], gotItems = {};
+  var ITEMS = { jump2: { name: '2だんジャンプ', c: '#ffd93d' }, slow: { name: 'スロー', c: '#9fe3ff' }, stop: { name: 'ストップ', c: '#b28dff' }, back: { name: 'もどる', c: '#5fd68a' } };
+  var mode = 'normal', inv = { jump2: 0, slow: 0, stop: 0, back: 0 }, pickups = [], gotItems = {};
   var fxSlow = 0, fxStop = 0, ptime = 0, frozen = [];
   var SLOW_SEC = 6, STOP_SEC = 4, INV_MAX = 9;
   var pl = { ground: null, groundT: 0, coyote: 0, jbuf: 0, stun: 0, face: 1, squash: 0, blink: 0, landH: 0, wasGround: false, airMinY: 0, holdJump: false, airJump: 1 };
   var cam = { x: 0, y: 0 }, view = { w: 400, h: 600, scale: 1, cssW: 400, cssH: 600 };
   var respawns = [];
-  var dropT = 2, time = 0, acc = 0, saveT = 0, lastSafe = null;
+  var dropT = 2, time = 0, acc = 0, saveT = 0, lastSafe = null, safeRef = null, flag = null;
   var ctx = cv.getContext('2d');
 
   // ---------- 乱数 ----------
@@ -132,7 +132,7 @@
       var ir = r(), it = r();
       if (ir < MODES[mode].itemRate && kind !== 'bounce') {
         var pid = i * 1000 + n;
-        if (!gotItems[pid]) pickups.push({ id: pid, type: it < 0.5 ? 'jump2' : it < 0.75 ? 'slow' : 'stop', x: x, y: y - 46, ph: it * 6 });
+        if (!gotItems[pid]) pickups.push({ id: pid, type: it < 0.4 ? 'jump2' : it < 0.6 ? 'slow' : it < 0.8 ? 'stop' : 'back', x: x, y: y - 46, ph: it * 6 });
       }
       if (kind === 'bounce') { y -= 120; prevW = 240; ly = y; lx = x; }
       n++;
@@ -424,6 +424,7 @@
     pl.landH = hNow; pl.airMinY = player.position.y;
     if (gb && (gb.plat || gb.label === 'floor' || gb.label === 'static')) {
       lastSafe = { x: player.position.x, y: player.position.y };
+      safeRef = gb.plat ? { p: gb.plat, ox: player.position.x - gb.position.x, oy: player.position.y - gb.position.y } : null;
       if (gb.plat && gb.plat.data && gb.plat.data.goal && !goalDone) onGoal();
     }
   }
@@ -555,13 +556,46 @@
     frozen.forEach(function (f) { M.Sleeping.set(f.b, false); });
     frozen = [];
   }
+  function warpTo(x, y, label) {
+    puff(player.position.x, player.position.y, '#5fd68a', 10);
+    Body.setPosition(player, { x: x, y: y - 4 });
+    Body.setVelocity(player, { x: 0, y: 0 });
+    pl.stun = 0; pl.airMinY = player.position.y; pl.landH = heightM(player.position.y);
+    for (var q = 0; q < 12; q++) particles.push({ x: x, y: y, vx: (fx() - 0.5) * 5, vy: (fx() - 0.7) * 4, life: 0.7, max: 0.7, c: pick(['#5fd68a', '#fff', '#ffd93d']), s: 3 + fx() * 3, star: true });
+    floatText(x, y - 36, label, '#2fae62', 1.2);
+    GameHub.audio.beep(660, 0.08); setTimeout(function () { GameHub.audio.beep(990, 0.12); }, 80);
+  }
+  function safePos() {
+    // 動く足場の上なら、いまの足場の位置から
+    if (safeRef && plats.indexOf(safeRef.p) >= 0) return { x: safeRef.p.body.position.x + safeRef.ox, y: safeRef.p.body.position.y + safeRef.oy };
+    return lastSafe;
+  }
+  function useBack() {
+    var g = !!pl.ground;
+    var belowFlag = flag && player.position.y > flag.y + 2 * PX;
+    if (flag && (belowFlag || !g)) {
+      if (!useItem('back')) return;
+      warpTo(flag.x, flag.y, 'はたへ もどった');
+    } else if (!g) {
+      var sp = safePos();
+      if (!sp || !useItem('back')) return;
+      warpTo(sp.x, sp.y, 'もどった');
+    } else {
+      flag = { x: player.position.x, y: player.position.y };
+      floatText(flag.x, flag.y - 40, 'はたを たてた', '#2fae62', 1);
+      GameHub.audio.beep(520, 0.08);
+      save();
+    }
+  }
   var elMode = document.getElementById('mode-name');
-  var btnSlow = document.getElementById('btn-slow'), btnStop = document.getElementById('btn-stop'), elJ2 = document.getElementById('j2-count');
+  var btnSlow = document.getElementById('btn-slow'), btnStop = document.getElementById('btn-stop'), elJ2 = document.getElementById('j2-count'), btnBack = document.getElementById('btn-back');
   function updateItemUI() {
     var u = MODES[mode].unlimited;
     function lab(k) { return u ? '∞' : String(inv[k]); }
     btnSlow.querySelector('.cnt').textContent = lab('slow');
     btnStop.querySelector('.cnt').textContent = lab('stop');
+    btnBack.querySelector('.cnt').textContent = lab('back');
+    btnBack.classList.toggle('empty', !u && inv.back <= 0);
     elJ2.textContent = '2だん ' + lab('jump2');
     btnSlow.classList.toggle('empty', !u && inv.slow <= 0);
     btnStop.classList.toggle('empty', !u && inv.stop <= 0);
@@ -569,6 +603,7 @@
   }
   GameHub.onTap(btnSlow, function () { startSlow(); });
   GameHub.onTap(btnStop, function () { startStop(); });
+  GameHub.onTap(btnBack, function () { useBack(); });
 
   function heightM(y) { return Math.max(0, Math.round((-y - 15) / PX)); }
 
@@ -576,6 +611,7 @@
     store.set('seed', seed);
     store.set('best_' + mode, best);
     store.set('inv', inv);
+    store.set('flag', flag);
     store.set('got', Object.keys(gotItems).map(Number));
     if (lastSafe) store.set('pos', lastSafe);
   }
@@ -620,6 +656,7 @@
       if (t.type === 'plat' && t.data && t.data.sign && !t.crumbled) drawSign(t);
     }
     drawPickups();
+    if (flag) drawFlag(flag.x, flag.y + 15);
     drawPlayer();
     for (i = 0; i < particles.length; i++) {
       var q = particles[i];
@@ -673,7 +710,22 @@
       ctx.restore();
     }
   }
+  function drawFlag(x, y) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#b07d4f'; ctx.fillRect(-1.5, -44, 3, 44);
+    var wv = Math.sin(time * 4) * 3;
+    ctx.fillStyle = '#5fd68a';
+    ctx.beginPath(); ctx.moveTo(1, -44); ctx.quadraticCurveTo(14, -42 + wv, 24, -38); ctx.quadraticCurveTo(14, -32 - wv, 1, -30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(10, -37, 3, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.arc(0, -46, 3.5, 0, 6.28); ctx.fill();
+    ctx.restore();
+  }
   function drawItemIcon(c, type) {
+    if (type === 'back') {
+      c.fillRect(-5, -8, 2.5, 16);
+      c.beginPath(); c.moveTo(-2.5, -8); c.lineTo(7, -4.5); c.lineTo(-2.5, -1); c.closePath(); c.fill();
+      return;
+    }
     if (type === 'jump2') { // はね
       [-1, 1].forEach(function (s) { c.beginPath(); c.ellipse(s * 5, 0, 6, 3.5, s * -0.5, 0, 6.28); c.fill(); c.beginPath(); c.ellipse(s * 4, 4, 4, 2.5, s * -0.3, 0, 6.28); c.fill(); });
     } else if (type === 'slow') { // とけい
@@ -887,7 +939,7 @@
     }, function () { input[key] = false; });
   }
   bindBtn('btn-l', 'l'); bindBtn('btn-r', 'r'); bindBtn('btn-j', 'j');
-  document.addEventListener('keydown', function (e) { if (e.key === 'q' || e.key === 'Q') startSlow(); if (e.key === 'e' || e.key === 'E') startStop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'q' || e.key === 'Q') startSlow(); if (e.key === 'e' || e.key === 'E') startStop(); if (e.key === 'r' || e.key === 'R') useBack(); });
   var keyMap = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ' ': 'j', ArrowUp: 'j', w: 'j', W: 'j' };
   document.addEventListener('keydown', function (e) {
     var k = keyMap[e.key]; if (!k) return;
@@ -908,6 +960,7 @@
     else {
       gotItems = {}; store.get('got', []).forEach(function (id) { gotItems[id] = 1; });
       inv = store.get('inv', null) || JSON.parse(JSON.stringify(MODES[mode].start));
+      if (inv.back == null) inv.back = MODES[mode].start.back;
     }
     newWorld(s);
     best = store.get('best_' + mode, mode === 'normal' ? store.get('best', 0) : 0);
@@ -921,14 +974,16 @@
       cam.x = pos.x; cam.y = pos.y - 100;
     }
     pl.landH = heightM(player.position.y); pl.airMinY = player.position.y;
-    curZoneIdx = -1; lastSafe = null;
+    curZoneIdx = -1;
+    lastSafe = { x: player.position.x, y: player.position.y }; safeRef = null;
+    flag = fresh ? null : store.get('flag', null);
     elMode.textContent = MODES[mode].name;
     updateItemUI();
     save();
   }
 
   var MODE_HTML = '<p style="font-size:14px;line-height:1.6;text-align:left">' +
-    '<b>かんたん</b> … 2だんジャンプ・スロー・ストップが使いほうだい<br>' +
+    '<b>かんたん</b> … 2だんジャンプ・スロー・ストップ・もどるが使いほうだい<br>' +
     '<b>ふつう</b> … 回数に限りあり。とちゅうでときどき拾える<br>' +
     '<b>むずかしい</b> … アイテムはたまにしか出ない</p>';
   function chooseMode(title, lead, withCancel) {
@@ -959,7 +1014,7 @@
     state: function () { return { x: Math.round(player.position.x), y: Math.round(player.position.y), m: heightM(player.position.y), best: best, ground: !!pl.ground, props: props.length, things: things.length, zones: genZones, zone: zoneAt(zoneIdxAtY(player.position.y)).key, loaded: Object.keys(CLIMB.zones) }; },
     tp: function (m) { var y = -m * PX; ensureZones(zoneIdxAtY(y) + 1); var bestP = null, bd = 1e9; plats.forEach(function (p) { var d = Math.abs(p.body.position.y - y); if (d < bd && p.kind !== 'bounce') { bd = d; bestP = p; } }); if (bestP) { Body.setPosition(player, { x: bestP.body.position.x, y: bestP.body.position.y - 40 }); Body.setVelocity(player, { x: 0, y: 0 }); cam.x = player.position.x; cam.y = player.position.y; } return this.state(); },
     jump: function () { pl.jbuf = 0.14; input.j = true; }, pl: pl, player: function () { return player; },
-    plats: function () { return plats; }, cam: cam, inv: function () { return { mode: mode, inv: inv, pickups: pickups.length, slow: fxSlow, stop: fxStop }; }, slow: function () { startSlow(); }, stopFx: function () { startStop(); },
+    plats: function () { return plats; }, cam: cam, back: function () { useBack(); }, flag: function () { return flag; }, inv: function () { return { mode: mode, inv: inv, pickups: pickups.length, slow: fxSlow, stop: fxStop }; }, slow: function () { startSlow(); }, stopFx: function () { startStop(); },
     input: input, drop: function (n) { for (var i = 0; i < (n || 1); i++) spawnProp(zoneAt(zoneIdxAtY(player.position.y)), player.position.x + (fx() - 0.5) * 200, player.position.y - 300); },
     step: function (n) { for (var i = 0; i < n; i++) step(); }
   };
