@@ -1042,6 +1042,35 @@
   }
   GameHub.onResize(layout);
 
+  // ---------- ボタンの調整（端末ごと） ----------
+  (function () {
+    var ctl = document.querySelector('.app-controls');
+    var DEF = { lrw: 66, lrh: 62, lrgap: 10, lrleft: 0, jw: 120, swap: false };
+    var cfg = Object.assign({}, DEF, store.get('buttons', {}));
+    var keys = ['lrw', 'lrh', 'lrgap', 'lrleft', 'jw'];
+    function apply() {
+      keys.forEach(function (k) {
+        ctl.style.setProperty('--' + k, cfg[k] + 'px');
+        var inp = document.getElementById('adj-' + k), out = document.getElementById('out-' + k);
+        if (inp) inp.value = cfg[k];
+        if (out) out.textContent = cfg[k];
+      });
+      ctl.classList.toggle('swap', !!cfg.swap);
+      var sw = document.getElementById('adj-swap'); if (sw) sw.checked = !!cfg.swap;
+      layout();
+    }
+    keys.forEach(function (k) {
+      var inp = document.getElementById('adj-' + k);
+      if (!inp) return;
+      inp.addEventListener('input', function () { cfg[k] = Number(inp.value); apply(); store.set('buttons', cfg); });
+    });
+    var sw = document.getElementById('adj-swap');
+    if (sw) sw.addEventListener('change', function () { cfg.swap = sw.checked; apply(); store.set('buttons', cfg); });
+    var rs = document.getElementById('adj-reset');
+    if (rs) rs.addEventListener('click', function () { cfg = Object.assign({}, DEF); apply(); store.set('buttons', cfg); });
+    apply();
+  })();
+
   // ---------- 操作 ----------
   function bindBtn(id, key) {
     GameHub.holdButton(document.getElementById(id), function () {

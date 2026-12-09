@@ -21,9 +21,19 @@
     .climb-btn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #d9558f; filter: brightness(1.08); }
     .climb-btn.jump { width: 120px; font-size: 20px; background: linear-gradient(#9fe3ff, #4fb8ff); box-shadow: 0 4px 0 #2f86c9, 0 6px 12px rgba(47,134,201,.35); text-shadow: 0 2px 0 rgba(20,80,140,.35); }
     .climb-btn.jump.pressed { box-shadow: 0 1px 0 #2f86c9; }
-    .lr { display: flex; gap: 10px; }
-    .climb-btn { width: 66px; }
-    .climb-btn.jump { width: 120px; }
+    /* ボタンの大きさと位置は「? → ボタンの調整」で変えられる（端末ごとに保存） */
+    .app-controls { --lrw: 66px; --lrh: 62px; --lrgap: 10px; --lrleft: 0px; --jw: 120px; }
+    .lr { display: flex; gap: var(--lrgap); margin-left: var(--lrleft); }
+    .climb-btn { width: var(--lrw); height: var(--lrh); flex-shrink: 1; min-width: 44px; }
+    .lr { flex-shrink: 1; min-width: 0; }
+    .climb-btn.jump { width: var(--jw); height: 62px; margin-right: 0; }
+    .app-controls.swap { flex-direction: row-reverse; }
+    .app-controls.swap .lr { margin-left: 0; margin-right: var(--lrleft); }
+    .adj { display: grid; grid-template-columns: auto 1fr auto; gap: 10px 8px; align-items: center; font-size: 14px; }
+    .adj input[type=range] { width: 100%; accent-color: #ff7eb6; height: 28px; }
+    .adj output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+    .adj-row2 { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 14px; flex-wrap: wrap; }
+    .adj-row2 button { padding: 6px 12px; border-radius: 10px; border: 1px solid var(--panel-border); background: var(--panel); color: var(--text); font-size: 14px; }
     /* アイテムは盤の右下に縦に並べる */
     .items { position: absolute; right: 8px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; z-index: 5; }
     .item-btn {
@@ -83,9 +93,22 @@
             <li>アイテムは使ったあと少しのあいだ次を使えない（ボタンが灰色になって秒数が出る）。</li>
             <li>かんたん: 使いほうだい。ふつう: スタートのまわりのシャボン玉を拾うと使える。とちゅうでもときどき出る。むずかしい: とちゅうでたまにしか出ない。</li>
           </ul>
+          <h3>ボタンの調整</h3>
+          <p style="font-size:13px;opacity:.8;margin:0 0 8px">下のボタンが動くので、見ながら合わせてください。この端末に残ります。</p>
+          <div class="adj">
+            <span>左右の幅</span><input type="range" id="adj-lrw" min="50" max="160" step="2"><output id="out-lrw"></output>
+            <span>左右の高さ</span><input type="range" id="adj-lrh" min="44" max="96" step="2"><output id="out-lrh"></output>
+            <span>左右のすき間</span><input type="range" id="adj-lrgap" min="0" max="80" step="2"><output id="out-lrgap"></output>
+            <span>端からの位置</span><input type="range" id="adj-lrleft" min="0" max="120" step="2"><output id="out-lrleft"></output>
+            <span>ジャンプの幅</span><input type="range" id="adj-jw" min="70" max="200" step="2"><output id="out-jw"></output>
+          </div>
+          <div class="adj-row2">
+            <label><input type="checkbox" id="adj-swap"> ジャンプを左、左右を右にする</label>
+            <button type="button" id="adj-reset">もとに戻す</button>
+          </div>
           <h3>操作</h3>
           <ul>
-            <li>スマホ: 下の ◀ ▶ で動く、「ジャンプ」で跳ぶ（長く押すと高く跳ぶ）。丸いボタンでスロー・ストップ</li>
+            <li>スマホ: 下の ◀ ▶ で動く、「ジャンプ」で跳ぶ（長く押すと高く跳ぶ）。右下の丸いボタンでアイテム。ボタンの大きさと位置は上の「ボタンの調整」で変えられる</li>
             <li>PC: ← → か A D、ジャンプはスペース・↑・W、2だんは F、スローは Q、ストップは E、もどるは R</li>
           </ul>
         </div>
