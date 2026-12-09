@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>おんがくばこ</title>
+  <style>
+    :root { --pink: #ff7eb6; --pink-d: #d9558f; --ink: #5a3a4e; --bg: #fff6fa; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Hiragino Maru Gothic ProN", sans-serif; color: var(--ink);
+      background: radial-gradient(circle at 20% 0%, #ffe1ef 0, transparent 40%), radial-gradient(circle at 90% 20%, #e3f6ff 0, transparent 40%), var(--bg); min-height: 100vh; }
+    header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 4px; padding-top: max(12px, env(safe-area-inset-top)); }
+    header a { color: var(--pink-d); text-decoration: none; font-weight: 800; font-size: 14px; background: #fff; border: 2px solid #ffd1e6; border-radius: 999px; padding: 6px 12px; }
+    h1 { margin: 0; font-size: 24px; font-weight: 900; color: var(--pink); text-shadow: 0 3px 0 #ffd1e6; }
+    h1 span { display: inline-block; animation: hop 1.6s ease-in-out infinite; }
+    @keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 0 12px 140px; }
+    /* 再生中 */
+    .now { position: sticky; top: 0; z-index: 5; background: rgba(255,246,250,.94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); padding: 8px 0 10px; }
+    .card { background: #fff; border: 3px solid #ffd1e6; border-radius: 22px; box-shadow: 0 5px 0 #ffe3ef; padding: 12px 14px; }
+    .now-title { font-size: 18px; font-weight: 900; min-height: 1.3em; }
+    .now-sub { font-size: 12px; opacity: .75; min-height: 1.2em; }
+    .bar { height: 8px; background: #ffe3ef; border-radius: 99px; margin: 8px 0; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb3d6, var(--pink)); border-radius: 99px; }
+    .ctl { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .ctl button { border: 0; background: #fff0f7; color: var(--pink-d); width: 46px; height: 46px; border-radius: 50%; font-size: 18px; font-weight: 900; }
+    .ctl button.big { width: 62px; height: 62px; font-size: 24px; background: linear-gradient(#ffb3d6, var(--pink)); color: #fff; box-shadow: 0 4px 0 var(--pink-d); }
+    .ctl button:active { transform: translateY(2px); }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { border: 2px solid #ffd1e6; background: #fff; color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
+    .chip.on { background: var(--pink); border-color: var(--pink); color: #fff; }
+    input[type=range] { flex: 1; min-width: 120px; accent-color: var(--pink); }
+    .mute { border: 2px solid #ffd1e6; background: #fff; border-radius: 12px; padding: 5px 10px; font-weight: 800; color: var(--pink-d); }
+    .mute.on { background: #ffd1e6; }
+    /* 一覧 */
+    .filters { margin: 12px 0 8px; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .song { display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid #fff; border-radius: 20px; padding: 10px 12px; box-shadow: 0 3px 0 #ffe3ef; text-align: left; width: 100%; color: inherit; font: inherit; }
+    .song.on { border-color: var(--pink); }
+    .song .dot { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 16px; }
+    .song .t { font-weight: 900; font-size: 15px; }
+    .song .c { font-size: 12px; opacity: .7; }
+    .song .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+    .song .tags b { font-size: 10px; font-weight: 700; background: #fff0f7; color: var(--pink-d); border-radius: 99px; padding: 1px 7px; }
+    .song .len { margin-left: auto; font-size: 12px; opacity: .6; flex: 0 0 auto; }
+    .note { font-size: 12px; opacity: .7; line-height: 1.6; margin: 16px 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../games/index.html">← ゲーム集</a>
+    <h1 id="h1">おんがくばこ</h1>
+  </header>
+  <div class="wrap">
+    <div class="now">
+      <div class="card">
+        <div class="now-title" id="now-title">きょくを えらんでね</div>
+        <div class="now-sub" id="now-sub"></div>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="ctl">
+          <button type="button" id="b-prev" aria-label="まえの曲">◀◀</button>
+          <button type="button" class="big" id="b-play" aria-label="再生">▶</button>
+          <button type="button" id="b-next" aria-label="つぎの曲">▶▶</button>
+        </div>
+        <div class="row"><span>おと</span><div class="chips" id="insts"></div></div>
+        <div class="row"><span>ながしかた</span><div class="chips" id="modes"></div></div>
+        <div class="row"><span>おおきさ</span><input type="range" id="vol" min="0" max="100"><button type="button" class="mute" id="mute">けす</button></div>
+        <div class="row"><label><input type="checkbox" id="awake"> 画面をつけたままにする（ながしっぱなし用）</label></div>
+      </div>
+    </div>
+    <div class="filters chips" id="filters"></div>
+    <div class="list" id="list"></div>
+    <p class="note">
+      音のファイルは使わず、楽譜からその場で音を作って鳴らしています。クラシックは作曲者が亡くなって 70 年以上たった曲だけを使い、Mutopia Project のパブリックドメインの楽譜からメロディと低音を取り出しています。<br>
+      iPhone は画面を消したりほかのアプリへ移ったりすると音が止まります。ながしっぱなしにするときは上の「画面をつけたまま」を入れてください。
+    </p>
+  </div>
+  <script src="player.js"></script>
+  <script src="songs/list.js"></script>
+  <script>
+  (function () {
+    var LS = 'otobako:';
+    function get(k, d) { try { var v = localStorage.getItem(LS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+    function set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) {} }
+    var h1 = document.getElementById('h1');
+    h1.innerHTML = h1.textContent.split('').map(function (c, i) { return '<span style="animation-delay:' + i * 0.08 + 's">' + c + '</span>'; }).join('');
+
+    Music.setSession('playback');
+    var cfg = { inst: get('inst', 'musicbox'), mode: get('mode', 'order'), vol: get('vol', 60), muted: get('muted', false), filter: get('filter', 'all') };
+    Music.setInst(cfg.inst); Music.setVolume(cfg.vol / 100); Music.setMuted(cfg.muted);
+    var COLORS = ['#ff9ec7', '#7ee8fa', '#ffd93d', '#8ff0a4', '#b28dff', '#ffb37a'];
+
+    // 曲を読む（songs/list.js が SONG_FILES を決める）
+    var files = window.SONG_FILES || [], loaded = 0;
+    files.forEach(function (f) {
+      var s = document.createElement('script'); s.src = 'songs/' + f + '.js';
+      s.onload = s.onerror = function () { if (++loaded === files.length) render(); };
+      document.body.appendChild(s);
+    });
+    if (!files.length) render();
+
+    function visible() {
+      // 並びは一覧のとおり（読み込みの速さで順番が変わらないように）。クラシック → オリジナル
+      var ids = (window.SONG_FILES || []).filter(function (id) { return Music.songs[id]; });
+      ids.sort(function (a, b) { return (Music.songs[a].source === 'original') - (Music.songs[b].source === 'original'); });
+      return ids.map(function (id) { return Music.songs[id]; }).filter(function (s) {
+        if (cfg.filter === 'all') return true;
+        if (cfg.filter === 'pd') return s.source === 'pd';
+        if (cfg.filter === 'original') return s.source === 'original';
+        return (s.tags || []).indexOf(cfg.filter) >= 0;
+      });
+    }
+    function fmt(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
+
+    function chips(el, items, cur, onPick) {
+      el.innerHTML = '';
+      items.forEach(function (it) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (it[0] === cur ? ' on' : ''); b.textContent = it[1];
+        b.onclick = function () { onPick(it[0]); };
+        el.appendChild(b);
+      });
+    }
+    function renderControls() {
+      chips(document.getElementById('insts'), Object.keys(Music.INST).map(function (k) { return [k, Music.INST[k].name]; }), cfg.inst, function (k) {
+        cfg.inst = k; set('inst', k); Music.setInst(k); renderControls();
+      });
+      chips(document.getElementById('modes'), [['one', '1きょく くりかえし'], ['order', 'じゅんばん'], ['shuffle', 'シャッフル']], cfg.mode, function (k) {
+        cfg.mode = k; set('mode', k); renderControls();
+        if (Music.state.id) Music.state.loop = k === 'one';
+      });
+      var tags = {}; Music.order.forEach(function (id) { (Music.songs[id].tags || []).forEach(function (t) { tags[t] = 1; }); });
+      chips(document.getElementById('filters'), [['all', 'ぜんぶ'], ['pd', 'クラシック・みんよう'], ['original', 'オリジナル']].concat(Object.keys(tags).map(function (t) { return [t, '#' + t]; })), cfg.filter, function (k) {
+        cfg.filter = k; set('filter', k); render();
+      });
+      var m = document.getElementById('mute'); m.classList.toggle('on', cfg.muted); m.textContent = cfg.muted ? 'けしてる' : 'けす';
+    }
+    function render() {
+      renderControls();
+      var list = document.getElementById('list'); list.innerHTML = '';
+      visible().forEach(function (s, i) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'song' + (Music.state.id === s.id ? ' on' : '');
+        b.innerHTML = '<span class="dot" style="background:' + COLORS[i % COLORS.length] + '">♪</span><span><div class="t"></div><div class="c"></div><div class="tags"></div></span><span class="len">' + fmt(Music.duration(s.id)) + '</span>';
+        b.querySelector('.t').textContent = s.title;
+        b.querySelector('.c').textContent = s.composer + (s.source === 'original' ? '（オリジナル）' : '');
+        b.querySelector('.tags').innerHTML = (s.tags || []).map(function (t) { return '<b></b>'; }).join('');
+        Array.prototype.forEach.call(b.querySelectorAll('.tags b'), function (el, k) { el.textContent = s.tags[k]; });
+        b.onclick = function () { start(s.id); };
+        list.appendChild(b);
+      });
+    }
+    function start(id) {
+      Music.unlock();
+      Music.play(id, { inst: cfg.inst, loop: cfg.mode === 'one', onEnd: next });
+      var s = Music.songs[id];
+      document.getElementById('now-title').textContent = s.title;
+      document.getElementById('now-sub').textContent = s.composer + ' ・ ' + fmt(Music.duration(id)) + (s.credit ? ' ・ 楽譜: Mutopia Project（パブリックドメイン）' : '');
+      document.getElementById('b-play').textContent = '❚❚';
+      set('last', id); render(); keepAwake();
+    }
+    function next() {
+      var v = visible(); if (!v.length) return;
+      var i = v.findIndex(function (s) { return s.id === Music.state.id; });
+      var n = cfg.mode === 'shuffle' ? v[Math.floor(Math.random() * v.length)] : v[(i + 1) % v.length];
+      if (cfg.mode === 'shuffle' && v.length > 1 && n.id === Music.state.id) n = v[(i + 1) % v.length];
+      start(n.id);
+    }
+    function prev() {
+      var v = visible(); if (!v.length) return;
+      var i = v.findIndex(function (s) { return s.id === Music.state.id; });
+      start(v[(i - 1 + v.length) % v.length].id);
+    }
+    document.getElementById('b-next').onclick = next;
+    document.getElementById('b-prev').onclick = prev;
+    document.getElementById('b-play').onclick = function () {
+      if (Music.state.playing) { Music.pause(); this.textContent = '▶'; }
+      else if (Music.state.id) { Music.unlock(); Music.resume(); this.textContent = '❚❚'; }
+      else { var v = visible(); var last = get('last', null); start(last && Music.songs[last] ? last : (v[0] && v[0].id)); }
+    };
+    var vol = document.getElementById('vol'); vol.value = cfg.vol;
+    vol.oninput = function () { cfg.vol = Number(vol.value); set('vol', cfg.vol); Music.setVolume(cfg.vol / 100); };
+    document.getElementById('mute').onclick = function () { cfg.muted = !cfg.muted; set('muted', cfg.muted); Music.setMuted(cfg.muted); renderControls(); };
+    // 画面をつけたまま（対応している端末だけ）
+    var lock = null, awake = document.getElementById('awake');
+    awake.checked = get('awake', false);
+    function keepAwake() {
+      if (!awake.checked || !navigator.wakeLock || lock) return;
+      navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {});
+    }
+    awake.onchange = function () { set('awake', awake.checked); if (awake.checked) keepAwake(); else if (lock) { lock.release(); lock = null; } };
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && Music.state.playing) keepAwake(); });
+    // 進みぐあい
+    setInterval(function () {
+      var id = Music.state.id; if (!id) return;
+      document.getElementById('bar').style.width = (100 * Music.position() / Music.songs[id].total) + '%';
+    }, 250);
+    window.__otobako = { start: start, next: next };
+  })();
+  </script>
+</body>
+</html>
