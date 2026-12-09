@@ -386,9 +386,11 @@
         dragStart(e.clientX, e.clientY, e.button === 2 ? 'cross' : null, e.pointerId);
       });
       canvas.addEventListener('pointermove', function (e) { if (drag && drag.id === e.pointerId) dragMove(e.clientX, e.clientY); });
-      canvas.addEventListener('pointerup', dragEnd);
-      canvas.addEventListener('pointercancel', dragEnd);
-      window.addEventListener('pointerup', dragEnd);
+      function pEnd(e) { if (!drag || drag.id === e.pointerId) drag = null; }
+      canvas.addEventListener('pointerup', pEnd);
+      canvas.addEventListener('pointercancel', pEnd);
+      window.addEventListener('pointerup', pEnd);
+      window.addEventListener('pointercancel', pEnd);
     } else {
       canvas.addEventListener('touchstart', function (e) { e.preventDefault(); var t = e.changedTouches[0]; dragStart(t.clientX, t.clientY, null, t.identifier); }, { passive: false });
       canvas.addEventListener('touchmove', function (e) { e.preventDefault(); var t = e.changedTouches[0]; dragMove(t.clientX, t.clientY); }, { passive: false });

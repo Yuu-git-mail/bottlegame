@@ -229,7 +229,7 @@
     var levelIdx = Math.min(store.get('last', 0), Math.max(0, LEVELS.length - 1));
     var level, pos, hg, moveCount, history, cell, ox, oy, won = false;
     var vis = [];           // 表示用: {x,y,alpha,outDx,outDy,gone}
-    var drag = null;        // {bi, sx, sy, ox, oy, moved}
+    var dragId = null, drag = null;        // {bi, sx, sy, ox, oy, moved}
     var hint = null;        // {bi,x,y,out,t}
     var pathKeys = {};
     var animating = false;
@@ -496,10 +496,10 @@
       if (e >= 0) { drag = null; doExit(bi, e); return; }
       drag = null; kick();
     }
-    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (err) {} pointerDown(e.clientX, e.clientY); });
-    canvas.addEventListener('pointermove', function (e) { if (drag) { e.preventDefault(); pointerMove(e.clientX, e.clientY); } });
-    canvas.addEventListener('pointerup', function (e) { pointerUp(); });
-    canvas.addEventListener('pointercancel', function (e) { pointerUp(); });
+    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); if (drag && !GameHub.pointerGone(e)) return; dragId = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} pointerDown(e.clientX, e.clientY); });
+    canvas.addEventListener('pointermove', function (e) { if (drag && e.pointerId === dragId) { e.preventDefault(); pointerMove(e.clientX, e.clientY); } });
+    canvas.addEventListener('pointerup', function (e) { if (e.pointerId === dragId) pointerUp(); });
+    canvas.addEventListener('pointercancel', function (e) { if (e.pointerId === dragId) pointerUp(); });
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     function undo() {

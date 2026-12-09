@@ -231,10 +231,17 @@
       active = false;
     }
     if (hasPointer) {
-      el.addEventListener('pointerdown', function (e) { start(e.clientX, e.clientY); });
-      el.addEventListener('pointermove', function (e) { move(e.clientX, e.clientY); });
-      el.addEventListener('pointerup', function (e) { end(e.clientX, e.clientY); });
-      el.addEventListener('pointercancel', function () { active = false; });
+      // 最初の指だけを追う（2 本目の指で起点が変わったり、別の指を離して誤タップにならないように）
+      var pid = null;
+      el.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (pid !== null && pid !== e.pointerId && !pointerGone(e)) return;
+        pid = e.pointerId; start(e.clientX, e.clientY);
+      });
+      el.addEventListener('pointermove', function (e) { if (e.pointerId === pid) move(e.clientX, e.clientY); });
+      el.addEventListener('pointerup', function (e) { if (e.pointerId !== pid) return; pid = null; end(e.clientX, e.clientY); });
+      el.addEventListener('pointercancel', function (e) { if (e.pointerId === pid) { pid = null; active = false; } });
+      window.addEventListener('blur', function () { pid = null; active = false; });
     } else {
       el.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) start(t.clientX, t.clientY); }, { passive: true });
       el.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) move(t.clientX, t.clientY); }, { passive: true });
@@ -245,38 +252,83 @@
     }
   }
 
-  // 押しっぱなし対応ボタン。onDown は押した瞬間、hold=true なら一定間隔で繰り返す
+  // いま画面に触れている指の本数（document の touch で数える）。
+  // 「最初の指だけ追う」処理の保険: 追っている指が残っているはずなのに指が 1 本も無ければ、
+  // 離した知らせを取りこぼしたとみなす（iPhone の Safari で起きる）。pointerdown は touchstart より先に来るので、
+  // そのとき数えている本数は新しい指を含まない。
+  var fingers = 0;
+  ['touchstart', 'touchend', 'touchcancel'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { fingers = e.touches.length; }, true);
+  });
+  function pointerGone(e) { return !e || e.pointerType !== 'touch' || fingers === 0; }
+
+  // 押しっぱなし対応ボタン。onDown は押した瞬間、repeatMs があれば一定間隔で繰り返す
+  // 指の操作は「いま触れている指の一覧（e.touches）」から毎回押し状態を決め直す。
+  // iPhone の Safari はボタンごとの pointerup を取りこぼして押されたままになったり、
+  // 2 本目の指で 1 本目が取り消されたりするため。同じ親の中のボタンへは指を滑らせて移れる。
+  var holdList = [], holdTouchIds = {}, holdDocBound = false;
+  function holdRecompute(touches) {
+    var want = holdList.map(function () { return false; });
+    for (var i = 0; i < touches.length; i++) {
+      var t = touches[i], st = holdTouchIds[t.identifier];
+      if (!st) continue;
+      var best = -1, bd = 1e9;
+      holdList.forEach(function (h, j) {
+        if (h.btn.parentElement !== st.group || !h.btn.isConnected) return;
+        var r = h.btn.getBoundingClientRect(), m = 6;
+        if (!r.width || t.clientX < r.left - m || t.clientX > r.right + m || t.clientY < r.top - m || t.clientY > r.bottom + m) return;
+        var d = Math.abs(t.clientX - (r.left + r.right) / 2) + Math.abs(t.clientY - (r.top + r.bottom) / 2);
+        if (d < bd) { bd = d; best = j; }
+      });
+      if (best >= 0) want[best] = true;
+    }
+    var live = {};
+    for (var k = 0; k < touches.length; k++) live[touches[k].identifier] = true;
+    Object.keys(holdTouchIds).forEach(function (id) { if (!live[id]) delete holdTouchIds[id]; });
+    holdList.forEach(function (h, j) { if (h.touch || want[j]) { h.touch = want[j]; h.set(want[j]); } });
+  }
+  function holdBindDoc() {
+    if (holdDocBound) return;
+    holdDocBound = true;
+    ['touchmove', 'touchend', 'touchcancel'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) { if (Object.keys(holdTouchIds).length) holdRecompute(e.touches); }, true);
+    });
+    function releaseAll() { holdTouchIds = {}; holdList.forEach(function (h) { h.touch = false; h.set(false); }); }
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) releaseAll(); });
+  }
   function holdButton(btn, onDown, onUp, repeatMs) {
     var timer = null, pressed = false;
-    function down(e) {
-      if (e && e.cancelable && e.type !== 'pointerdown') e.preventDefault();
-      if (pressed) return;
-      pressed = true;
-      btn.classList.add('pressed');
-      onDown();
-      if (repeatMs) {
-        timer = setInterval(onDown, repeatMs);
+    function set(on) {
+      if (on === pressed) return;
+      pressed = on;
+      btn.classList.toggle('pressed', on);
+      if (on) {
+        onDown();
+        if (repeatMs) timer = setInterval(onDown, repeatMs);
+      } else {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (onUp) onUp();
       }
     }
-    function up() {
-      if (!pressed) return;
-      pressed = false;
-      btn.classList.remove('pressed');
-      if (timer) { clearInterval(timer); timer = null; }
-      if (onUp) onUp();
-    }
+    var h = { btn: btn, set: set, touch: false };
+    holdList.push(h);
+    holdBindDoc();
+    btn.style.touchAction = 'none';
+    btn.style.webkitTouchCallout = 'none';
+    btn.addEventListener('touchstart', function (e) {
+      if (e.cancelable) e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) holdTouchIds[e.changedTouches[i].identifier] = { group: btn.parentElement };
+      holdRecompute(e.touches);
+    }, { passive: false });
+    // マウス・ペン（指は上の touch で扱う）
     if (hasPointer) {
-      btn.addEventListener('pointerdown', function (e) { btn.setPointerCapture && btn.setPointerCapture(e.pointerId); down(e); });
-      btn.addEventListener('pointerup', up);
-      btn.addEventListener('pointercancel', up);
-      btn.addEventListener('lostpointercapture', up);
+      btn.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') return; btn.setPointerCapture && btn.setPointerCapture(e.pointerId); set(true); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { btn.addEventListener(ev, function (e) { if (e.pointerType !== 'touch') set(false); }); });
     } else {
-      btn.addEventListener('touchstart', down, { passive: false });
-      btn.addEventListener('touchend', up);
-      btn.addEventListener('touchcancel', up);
-      btn.addEventListener('mousedown', down);
-      btn.addEventListener('mouseup', up);
-      btn.addEventListener('mouseleave', up);
+      btn.addEventListener('mousedown', function () { set(true); });
+      btn.addEventListener('mouseup', function () { set(false); });
+      btn.addEventListener('mouseleave', function () { set(false); });
     }
     btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
@@ -491,6 +543,7 @@
     onTap: onTap,
     swipe: swipe,
     holdButton: holdButton,
+    pointerGone: pointerGone,
     dpad: dpad,
     keys: keys,
     store: store,

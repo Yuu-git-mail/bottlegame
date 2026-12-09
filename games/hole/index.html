@@ -570,6 +570,8 @@
     function stickEnd(e) { if (e.pointerId === stick.id) { stick.on = false; stick.id = null; } }
     canvas.addEventListener('pointerup', stickEnd);
     canvas.addEventListener('pointercancel', stickEnd);
+    canvas.addEventListener('lostpointercapture', stickEnd);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { stick.on = false; stick.id = null; } });
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     var KEYMAP = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', a: 'l', d: 'r', w: 'u', s: 'd', A: 'l', D: 'r', W: 'u', S: 'd' };

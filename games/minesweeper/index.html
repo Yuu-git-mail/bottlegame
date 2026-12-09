@@ -389,11 +389,12 @@
     var LONG = 400;
     var pointer = { active: false, id: null, cell: -1, timer: null, long: false, x: 0, y: 0 };
     function pDown(x, y, id, button) {
+      if (pointer.active && Date.now() - pointer.t > 1500) pCancel(); // up を取りこぼしたときの詰まり防止
       if (!g || g.over || pointer.active) return;
       var i = cellAt(x, y);
       if (i < 0) return;
       if (button === 2) { doFlag(i); return; }
-      pointer.active = true; pointer.id = id; pointer.cell = i; pointer.long = false; pointer.x = x; pointer.y = y;
+      pointer.active = true; pointer.id = id; pointer.cell = i; pointer.long = false; pointer.x = x; pointer.y = y; pointer.t = Date.now();
       cursor = -1;
       if (!g.cells[i].open) { pressCell = i; draw(); }
       pointer.timer = setTimeout(function () {

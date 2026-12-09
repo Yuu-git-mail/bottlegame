@@ -534,10 +534,10 @@
       drag = null;
     }
     if (window.PointerEvent) {
-      canvas.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button !== 0) return; try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } onDown(e.clientX, e.clientY); });
-      canvas.addEventListener('pointermove', function (e) { onMove(e.clientX, e.clientY); });
-      canvas.addEventListener('pointerup', onUp);
-      canvas.addEventListener('pointercancel', onUp);
+      var dragPid = null;
+      canvas.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button !== 0) return; if (dragPid !== null && !GameHub.pointerGone(e)) return; dragPid = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } onDown(e.clientX, e.clientY); });
+      canvas.addEventListener('pointermove', function (e) { if (e.pointerId === dragPid) onMove(e.clientX, e.clientY); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { canvas.addEventListener(ev, function (e) { if (e.pointerId === dragPid) { dragPid = null; onUp(); } }); });
     } else {
       canvas.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) onDown(t.clientX, t.clientY); }, { passive: true });
       canvas.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) onMove(t.clientX, t.clientY); }, { passive: true });

@@ -318,7 +318,7 @@
     var lvIdx = Math.min(store.get('last', 0), C.LEVEL_COUNT - 1);
     var S = null, running = false, auto = false, acc = 0;
     var inp = { x: W / 2, fire: false, big: false };
-    var keyL = false, keyR = false, keyFire = false, pointerDown = false;
+    var keyL = false, keyR = false, keyFire = false, pointerDown = false, padId = null;
     var parts = [];        // 粒 {x,y,vx,vy,life,col}
     var shakeT = 0, hitPT = 0, hitET = 0;
     var lastSnd = { shot: 0, gate: 0, pop: 0, hitE: 0, hitP: 0 };
@@ -572,11 +572,12 @@
       if (!S || S.result) return;
       if (!running) return;
       e.preventDefault();
-      pointerDown = true; inp.fire = true; pointAt(e);
+      if (pointerDown && !GameHub.pointerGone(e)) return;
+      pointerDown = true; padId = e.pointerId; inp.fire = true; pointAt(e);
       try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     }
-    function move(e) { if (pointerDown) { e.preventDefault(); pointAt(e); } }
-    function up() { pointerDown = false; inp.fire = false; }
+    function move(e) { if (pointerDown && e.pointerId === padId) { e.preventDefault(); pointAt(e); } }
+    function up(e) { if (e && e.pointerId !== padId) return; pointerDown = false; inp.fire = false; }
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
