@@ -1199,7 +1199,7 @@
     curZoneIdx = -1;
     lastSafe = { x: player.position.x, y: player.position.y }; safeRef = null;
     flag = fresh ? null : store.get('flag', null); flagRef = null; backCool = 0;
-    elMode.textContent = MODES[mode].name;
+    elMode.textContent = MODES[mode].name; elMode.className = 'mode-tag ' + mode;
     updateItemUI();
     save();
   }
