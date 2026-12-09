@@ -90,16 +90,31 @@
     .mode-btn.normal { background: linear-gradient(#ffd6a8, #ffa24d); box-shadow: 0 4px 0 #d97a1f; animation-delay: .08s; }
     .mode-btn.hard { background: linear-gradient(#e2d4ff, #a184ff); box-shadow: 0 4px 0 #6f53d1; animation-delay: .16s; }
     .mode-btn:active, .ib:active { transform: translateY(3px); box-shadow: none; }
+    /* むずかしさの札（スクショでも分かるよう、いつも高さの左に出す） */
+    .mode-tag { font-size: 12px; font-weight: 900; color: #fff; border-radius: 999px; padding: 2px 9px; border: 2px solid #fff; white-space: nowrap; }
+    .mode-tag.easy { background: #5fd68a; } .mode-tag.normal { background: #ffa24d; } .mode-tag.hard { background: #a184ff; }
+    .intro-insts { justify-content: center; }
+    .q-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: #2a2a3a; color: #fff; font-size: 15px; }
+    .help-pulse { position: relative; animation: helpPulse 1.1s ease-in-out infinite; box-shadow: 0 0 0 3px #ff7eb6; }
+    @keyframes helpPulse { 0%, 100% { box-shadow: 0 0 0 3px #ff7eb6; } 50% { box-shadow: 0 0 0 8px rgba(255,126,182,.35); } }
+    .help-arrow { position: fixed; z-index: 50; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 22px solid #ff5fa2; animation: arrowHop .8s ease-in-out infinite; pointer-events: none; filter: drop-shadow(0 2px 0 #fff); }
+    @keyframes arrowHop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+    .bgm-btn { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ffb3d6; background: #fff; color: #ff5fa2; font-size: 16px; font-weight: 900; padding: 0; line-height: 1; }
+    .bgm-btn.off { color: #bbb; border-color: #ddd; text-decoration: line-through; }
+    .bgm-insts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .bgm-insts button { border: 2px solid #ffd1e6; background: #fff; color: #5a3a4e; border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
+    .bgm-insts button.on { background: #ff7eb6; border-color: #ff7eb6; color: #fff; }
   </style>
 </head>
 <body class="game">
   <div class="app">
     <header class="app-bar" data-title="そらまでのぼろう" data-back="../index.html" data-reset></header>
     <div class="app-hud">
+      <span class="mode-tag" id="mode-name"></span>
       <span class="hud-item">いま<b id="hgt">0m</b></span>
       <span class="hud-item">ベスト<b id="best">0m</b></span>
       <span class="hud-item" id="zone-name" style="font-weight:700"></span>
-      <span class="hud-item" id="mode-name" style="opacity:.75;font-size:12px"></span>
+      <button type="button" class="bgm-btn" id="bgm-btn" aria-label="おんがく">♪</button>
     </div>
     <main class="app-main">
       <div class="stage" id="stage">
@@ -132,6 +147,10 @@
             <li>アイテムは使ったあと少しのあいだ次を使えない（ボタンが灰色になって秒数が出る）。</li>
             <li>かんたん: 使いほうだい。ふつう: スタートのまわりのシャボン玉を拾うと使える。とちゅうでもときどき出る。むずかしい: とちゅうでたまにしか出ない。</li>
           </ul>
+          <h3>おんがく</h3>
+          <p style="font-size:13px;opacity:.8;margin:0 0 8px">面ごとに曲が変わります。音色は面が変わるたびにランダム。ここで選んだ音色は、次の面に入るまで。</p>
+          <div class="bgm-insts" id="bgm-insts"></div>
+          <div class="adj" style="margin-top:8px"><span>おおきさ</span><input type="range" id="bgm-vol" min="0" max="100" step="5"><output id="bgm-vol-out"></output></div>
           <h3>ボタンの調整</h3>
           <p style="font-size:13px;opacity:.8;margin:0 0 8px">下のボタンが動くので、見ながら合わせてください。この端末に残ります。</p>
           <div id="adj-box"><div class="adj">
@@ -177,6 +196,18 @@
   <script src="zones/machine.js"></script>
   <script src="zones/ghost.js"></script>
   <script src="zones/space.js"></script>
+  <script src="../../music/player.js"></script>
+  <script src="../../music/songs/ori-pyonpyon.js"></script>
+  <script src="../../music/songs/ori-omochabako.js"></script>
+  <script src="../../music/songs/ori-ohanabatake.js"></script>
+  <script src="../../music/songs/ori-nekomachi.js"></script>
+  <script src="../../music/songs/ori-natsuumi.js"></script>
+  <script src="../../music/songs/ori-kumonooshiro.js"></script>
+  <script src="../../music/songs/ori-yukinokuni.js"></script>
+  <script src="../../music/songs/ori-haguruma.js"></script>
+  <script src="../../music/songs/ori-yoru-no-mori.js"></script>
+  <script src="../../music/songs/ori-hoshizora.js"></script>
+  <script src="../../music/songs/ori-tsuita.js"></script>
   <script src="engine.js"></script>
 </body>
 </html>

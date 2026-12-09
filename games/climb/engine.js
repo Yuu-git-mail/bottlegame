@@ -571,6 +571,7 @@
 
   function onGoal() {
     goalDone = true; store.set('goal', true);
+    bgmJingle('ori-tsuita');
     GameHub.audio.win();
     for (var i = 0; i < 40; i++) particles.push({ x: player.position.x, y: player.position.y - 20, vx: (fx() - 0.5) * 9, vy: -fx() * 9 - 2, life: 2, max: 2, c: pick(['#ff7eb6', '#ffd93d', '#7ee8fa', '#b28dff', '#8ff0a4']), s: 4 + fx() * 4, star: true });
     GameHub.overlay({ title: 'てっぺん！', big: GOAL_M + 'm', html: '<p>そらのてっぺんにとうちゃく！<br>この先もまだまだ続いています。</p>', buttons: [{ label: 'もっとのぼる', onClick: function () {} }] });
@@ -672,6 +673,7 @@
       if (curZoneIdx >= 0 && zNow > curZoneIdx && !demo) { GameHub.toast(zoneAt(zNow).name); GameHub.audio.good(); }
       curZoneIdx = zNow;
       elZone.textContent = zoneAt(zNow).name;
+      bgmZone(zoneAt(zNow).key);
     }
     saveT -= dt;
     if (saveT <= 0) { saveT = 3; save(); }
@@ -695,23 +697,23 @@
   }
   function startSlow() {
     if (fxSlow > 0 || fxStop > 0 || !useItem('slow')) return;
-    fxSlow = SLOW_SEC;
+    fxSlow = SLOW_SEC; bgmRate(0.6);
     floatText(player.position.x, player.position.y - 40, 'スロー', '#4fb8ff', 1.2);
     GameHub.audio.beep(440, 0.2);
   }
   function endSlow() {
-    fxSlow = 0;
+    fxSlow = 0; bgmRate(1);
   }
   function startStop() {
     if (fxStop > 0 || !useItem('stop')) return;
     if (fxSlow > 0) endSlow();
-    fxStop = STOP_SEC;
+    fxStop = STOP_SEC; bgmPause(true);
     frozen = props.map(function (t) { return { b: t.body, p: { x: t.body.position.x, y: t.body.position.y }, a: t.body.angle }; });
     floatText(player.position.x, player.position.y - 40, 'ストップ！', '#8a6cff', 1.2);
     GameHub.audio.beep(330, 0.25);
   }
   function endStop() {
-    fxStop = 0;
+    fxStop = 0; bgmPause(false);
     frozen.forEach(function (f) { M.Sleeping.set(f.b, false); });
     frozen = [];
   }
@@ -1199,10 +1201,76 @@
     curZoneIdx = -1;
     lastSafe = { x: player.position.x, y: player.position.y }; safeRef = null;
     flag = fresh ? null : store.get('flag', null); flagRef = null; backCool = 0;
-    elMode.textContent = MODES[mode].name;
+    elMode.textContent = MODES[mode].name; elMode.className = 'mode-tag ' + mode;
     updateItemUI();
     save();
   }
+
+  // ---------- おんがく（music/player.js。面ごとの曲、音色は面が変わるたびにランダム） ----------
+  var BGM = { candy: 'ori-pyonpyon', toybox: 'ori-omochabako', garden: 'ori-ohanabatake', town: 'ori-nekomachi', beach: 'ori-natsuumi', clouds: 'ori-kumonooshiro', snow: 'ori-yukinokuni', machine: 'ori-haguruma', ghost: 'ori-yoru-no-mori', space: 'ori-hoshizora' };
+  var BGM_INSTS = ['musicbox', 'chip', 'piano', 'flute', 'bell'];
+  var hasMusic = !!window.Music;
+  var bgm = { ready: false, key: null, song: null, inst: null, vol: store.get('bgmVol', 50), muted: store.get('bgmMuted', false), holds: {}, jingle: false, rate: 1, timer: 0 };
+  var bgmBtn = document.getElementById('bgm-btn'), bgmInstBox = document.getElementById('bgm-insts'), bgmVol = document.getElementById('bgm-vol'), bgmVolOut = document.getElementById('bgm-vol-out');
+  function bgmApplyVol() { if (!hasMusic) return; Music.setVolume(bgm.vol / 100 * 0.8); Music.setMuted(bgm.muted); bgmBtn.classList.toggle('off', bgm.muted); bgmVol.value = bgm.vol; bgmVolOut.textContent = bgm.vol; }
+  function bgmSongFor(key) { var id = BGM[key]; if (hasMusic && Music.songs[id]) return id; return hasMusic && Music.songs['ori-pyonpyon'] ? 'ori-pyonpyon' : null; }
+  function bgmPickInst() { var c = BGM_INSTS.filter(function (k) { return k !== bgm.inst; }); return c[Math.floor(Math.random() * c.length)]; }
+  function bgmStart() {
+    if (!bgm.ready || !bgm.key || bgm.jingle) return;
+    var id = bgmSongFor(bgm.key); if (!id) return;
+    bgm.song = id;
+    Music.play(id, { inst: bgm.inst, loop: true, rate: bgm.rate });
+    if (Object.keys(bgm.holds).length) Music.pause();
+  }
+  // 面が変わった（落ちて戻った場合も）。境目でばたばたしないよう少し待つ
+  function bgmZone(key) {
+    if (!hasMusic || key === bgm.key) return;
+    clearTimeout(bgm.timer);
+    bgm.timer = setTimeout(function () {
+      if (key === bgm.key) return;
+      bgm.key = key; bgm.inst = bgmPickInst(); bgmRenderInsts(); bgmStart();
+    }, bgm.key ? 900 : 0);
+  }
+  function bgmRate(r) { bgm.rate = r; if (hasMusic && bgm.ready && !bgm.jingle) Music.setRate(r); }
+  function bgmPause(on, why) {
+    if (!hasMusic) return;
+    why = why || 'stop';
+    if (on) bgm.holds[why] = 1; else delete bgm.holds[why];
+    if (!bgm.ready) return;
+    if (Object.keys(bgm.holds).length) Music.pause(); else Music.resume();
+  }
+  function bgmJingle(id) {
+    if (!hasMusic || !bgm.ready || !Music.songs[id]) return;
+    bgm.jingle = true;
+    Music.play(id, { inst: 'musicbox', loop: false, rate: 1, onEnd: function () { bgm.jingle = false; bgmStart(); } });
+  }
+  function bgmRenderInsts() {
+    if (!hasMusic) return;
+    [bgmInstBox, document.getElementById('intro-insts')].forEach(function (box) {
+      if (!box) return;
+      box.innerHTML = '';
+      BGM_INSTS.forEach(function (k) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = Music.INST[k].name; b.className = k === bgm.inst ? 'on' : '';
+        b.onclick = function () { bgmUnlock(); bgm.inst = k; Music.setInst(k); bgmRenderInsts(); };
+        box.appendChild(b);
+      });
+    });
+  }
+  // iPhone は最初の操作の中でしか音を出せないので、最初に触ったときに始める
+  function bgmUnlock() {
+    if (!hasMusic || bgm.ready) return;
+    Music.setSession('ambient');
+    Music.unlock(); bgm.ready = true; bgmApplyVol();
+    if (!bgm.key) bgm.key = zoneAt(zoneIdxAtY(player.position.y)).key;
+    if (!bgm.inst) bgm.inst = bgmPickInst();
+    bgmRenderInsts(); bgmStart();
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, bgmUnlock, { capture: true }); });
+  if (hasMusic) {
+    bgmBtn.onclick = function () { bgm.muted = !bgm.muted; store.set('bgmMuted', bgm.muted); bgmApplyVol(); };
+    bgmVol.addEventListener('input', function () { bgm.vol = Number(bgmVol.value); store.set('bgmVol', bgm.vol); bgmApplyVol(); });
+    bgmApplyVol(); bgmRenderInsts();
+  } else bgmBtn.style.display = 'none';
 
   // ---------- はじめの案内（世界観 → ボタンの調整 → むずかしさ） ----------
   var intro = document.getElementById('intro'), introCard = document.getElementById('intro-card');
@@ -1211,7 +1279,7 @@
   function bounceTitle(t) {
     return '<h2 class="intro-title">' + t.split('').map(function (c, i) { return '<span style="animation-delay:' + (i * 0.07) + 's">' + c + '</span>'; }).join('') + '</h2>';
   }
-  function dots(n) { return '<div class="intro-dots">' + [0, 1, 2].map(function (i) { return '<i' + (i === n ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
+  function dots(n) { return '<div class="intro-dots">' + (introFrom === 'first' ? [0, 1, 2, 3] : [0, 1, 2]).map(function (i) { return '<i' + (i === n ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
   function showCard(html, cls) {
     if (adjBox && adjBox.parentNode !== adjHome) adjHome.insertBefore(adjBox, adjNext);
     introCard.className = 'intro-card ' + (cls || '');
@@ -1242,15 +1310,47 @@
       '<div class="mode-btns">' + ['easy', 'normal', 'hard'].map(function (m) {
         return '<button type="button" class="mode-btn ' + m + '" data-m="' + m + '"><b>' + MODES[m].name + '</b><small>' + desc[m] + '</small></button>';
       }).join('') + '</div>' +
+      (hasMusic ? '<p class="intro-sub" style="margin:10px 0 4px">おんがくの おと（おすと かわるよ）</p><div class="bgm-insts intro-insts" id="intro-insts"></div>' : '') +
       dots(2) + '<div class="intro-btns">' + (introFrom === 'reset' ? '<button type="button" class="ib" id="ib-cancel">やめる</button><button type="button" class="ib" id="ib-adj">ボタンの調整</button>' : '<button type="button" class="ib" id="ib-back">もどる</button>') + '</div>', 'mode');
     Array.prototype.forEach.call(introCard.querySelectorAll('.mode-btn'), function (b) {
-      b.onclick = function () { closeIntro(); store.set('mode', b.getAttribute('data-m')); store.set('seen2', true); start(true); GameHub.audio.good(); };
+      b.onclick = function () {
+        store.set('mode', b.getAttribute('data-m'));
+        if (introFrom === 'first') { introHint(); return; }
+        closeIntro(); store.set('seen2', true); start(true); GameHub.audio.good();
+      };
     });
+    bgmRenderInsts();
     var bb = document.getElementById('ib-back'); if (bb) bb.onclick = introAdjust;
     var ba = document.getElementById('ib-adj'); if (ba) ba.onclick = introAdjust;
     var bc = document.getElementById('ib-cancel'); if (bc) bc.onclick = closeIntro;
   }
+  function helpBtn() {
+    var bs = document.querySelectorAll('.app-bar button, .app-bar a');
+    for (var i = 0; i < bs.length; i++) if (bs[i].textContent.trim() === '?' || bs[i].textContent.trim() === '？') return bs[i];
+    return null;
+  }
+  var hintArrow = null;
+  function showHelpPointer(on) {
+    var hb = helpBtn();
+    if (hb) hb.classList.toggle('help-pulse', on);
+    if (hintArrow) { hintArrow.remove(); hintArrow = null; }
+    if (on && hb) {
+      var r = hb.getBoundingClientRect();
+      hintArrow = document.createElement('div'); hintArrow.className = 'help-arrow';
+      hintArrow.style.left = (r.left + r.width / 2 - 14) + 'px'; hintArrow.style.top = (r.bottom + 4) + 'px';
+      document.body.appendChild(hintArrow);
+    }
+  }
+  function introHint() {
+    showCard('<h3 class="intro-h">こまったときは ？</h3>' +
+      '<p class="intro-story" style="font-size:14px">みぎうえの <b class="q-mark">？</b> に<br>ボタンの おおきさと<br>おんがくの せっていが かくれているよ。<br>ゲームの とちゅうでも かえられます。</p>' +
+      dots(3) + '<div class="intro-btns"><button type="button" class="ib" id="ib-back">もどる</button><button type="button" class="ib main" id="ib-go">はじめる</button></div>', 'hint');
+    showHelpPointer(true);
+    document.getElementById('ib-back').onclick = function () { showHelpPointer(false); introMode(); };
+    document.getElementById('ib-go').onclick = function () { showHelpPointer(false); closeIntro(); store.set('seen2', true); start(true); GameHub.audio.good(); };
+  }
   function closeIntro() {
+    showHelpPointer(false);
     if (adjBox && adjBox.parentNode !== adjHome) adjHome.insertBefore(adjBox, adjNext);
     intro.classList.add('hidden');
     demo = false; input.l = input.r = input.j = false;
@@ -1260,9 +1360,9 @@
   layout();
   start(false);
   var loop = GameHub.loop(update, draw);
-  GameHub.pauseWhenHidden(function () { save(); loop.pause(true); input.l = input.r = input.j = false; }, function () { loop.pause(false); });
+  GameHub.pauseWhenHidden(function () { save(); loop.pause(true); input.l = input.r = input.j = false; bgmPause(true, 'hide'); }, function () { loop.pause(false); bgmPause(false, 'hide'); });
   loop.start();
-  window.addEventListener('focus', function () { if (!document.hidden) loop.pause(false); });
+  window.addEventListener('focus', function () { if (!document.hidden) { loop.pause(false); bgmPause(false, 'hide'); } });
 
   if (!store.get('seen2', false)) { introFrom = 'first'; introStory(); }
 
