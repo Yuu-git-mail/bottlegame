@@ -1246,11 +1246,14 @@
   }
   function bgmRenderInsts() {
     if (!hasMusic) return;
-    bgmInstBox.innerHTML = '';
-    BGM_INSTS.forEach(function (k) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = Music.INST[k].name; b.className = k === bgm.inst ? 'on' : '';
-      b.onclick = function () { bgm.inst = k; Music.setInst(k); bgmRenderInsts(); };
-      bgmInstBox.appendChild(b);
+    [bgmInstBox, document.getElementById('intro-insts')].forEach(function (box) {
+      if (!box) return;
+      box.innerHTML = '';
+      BGM_INSTS.forEach(function (k) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = Music.INST[k].name; b.className = k === bgm.inst ? 'on' : '';
+        b.onclick = function () { bgmUnlock(); bgm.inst = k; Music.setInst(k); bgmRenderInsts(); };
+        box.appendChild(b);
+      });
     });
   }
   // iPhone は最初の操作の中でしか音を出せないので、最初に触ったときに始める
@@ -1276,7 +1279,7 @@
   function bounceTitle(t) {
     return '<h2 class="intro-title">' + t.split('').map(function (c, i) { return '<span style="animation-delay:' + (i * 0.07) + 's">' + c + '</span>'; }).join('') + '</h2>';
   }
-  function dots(n) { return '<div class="intro-dots">' + [0, 1, 2].map(function (i) { return '<i' + (i === n ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
+  function dots(n) { return '<div class="intro-dots">' + (introFrom === 'first' ? [0, 1, 2, 3] : [0, 1, 2]).map(function (i) { return '<i' + (i === n ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
   function showCard(html, cls) {
     if (adjBox && adjBox.parentNode !== adjHome) adjHome.insertBefore(adjBox, adjNext);
     introCard.className = 'intro-card ' + (cls || '');
@@ -1307,15 +1310,47 @@
       '<div class="mode-btns">' + ['easy', 'normal', 'hard'].map(function (m) {
         return '<button type="button" class="mode-btn ' + m + '" data-m="' + m + '"><b>' + MODES[m].name + '</b><small>' + desc[m] + '</small></button>';
       }).join('') + '</div>' +
+      (hasMusic ? '<p class="intro-sub" style="margin:10px 0 4px">おんがくの おと（おすと かわるよ）</p><div class="bgm-insts intro-insts" id="intro-insts"></div>' : '') +
       dots(2) + '<div class="intro-btns">' + (introFrom === 'reset' ? '<button type="button" class="ib" id="ib-cancel">やめる</button><button type="button" class="ib" id="ib-adj">ボタンの調整</button>' : '<button type="button" class="ib" id="ib-back">もどる</button>') + '</div>', 'mode');
     Array.prototype.forEach.call(introCard.querySelectorAll('.mode-btn'), function (b) {
-      b.onclick = function () { closeIntro(); store.set('mode', b.getAttribute('data-m')); store.set('seen2', true); start(true); GameHub.audio.good(); };
+      b.onclick = function () {
+        store.set('mode', b.getAttribute('data-m'));
+        if (introFrom === 'first') { introHint(); return; }
+        closeIntro(); store.set('seen2', true); start(true); GameHub.audio.good();
+      };
     });
+    bgmRenderInsts();
     var bb = document.getElementById('ib-back'); if (bb) bb.onclick = introAdjust;
     var ba = document.getElementById('ib-adj'); if (ba) ba.onclick = introAdjust;
     var bc = document.getElementById('ib-cancel'); if (bc) bc.onclick = closeIntro;
   }
+  function helpBtn() {
+    var bs = document.querySelectorAll('.app-bar button, .app-bar a');
+    for (var i = 0; i < bs.length; i++) if (bs[i].textContent.trim() === '?' || bs[i].textContent.trim() === '？') return bs[i];
+    return null;
+  }
+  var hintArrow = null;
+  function showHelpPointer(on) {
+    var hb = helpBtn();
+    if (hb) hb.classList.toggle('help-pulse', on);
+    if (hintArrow) { hintArrow.remove(); hintArrow = null; }
+    if (on && hb) {
+      var r = hb.getBoundingClientRect();
+      hintArrow = document.createElement('div'); hintArrow.className = 'help-arrow';
+      hintArrow.style.left = (r.left + r.width / 2 - 14) + 'px'; hintArrow.style.top = (r.bottom + 4) + 'px';
+      document.body.appendChild(hintArrow);
+    }
+  }
+  function introHint() {
+    showCard('<h3 class="intro-h">こまったときは ？</h3>' +
+      '<p class="intro-story" style="font-size:14px">みぎうえの <b class="q-mark">？</b> に<br>ボタンの おおきさと<br>おんがくの せっていが かくれているよ。<br>ゲームの とちゅうでも かえられます。</p>' +
+      dots(3) + '<div class="intro-btns"><button type="button" class="ib" id="ib-back">もどる</button><button type="button" class="ib main" id="ib-go">はじめる</button></div>', 'hint');
+    showHelpPointer(true);
+    document.getElementById('ib-back').onclick = function () { showHelpPointer(false); introMode(); };
+    document.getElementById('ib-go').onclick = function () { showHelpPointer(false); closeIntro(); store.set('seen2', true); start(true); GameHub.audio.good(); };
+  }
   function closeIntro() {
+    showHelpPointer(false);
     if (adjBox && adjBox.parentNode !== adjHome) adjHome.insertBefore(adjBox, adjNext);
     intro.classList.add('hidden');
     demo = false; input.l = input.r = input.j = false;

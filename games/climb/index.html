@@ -93,6 +93,12 @@
     /* むずかしさの札（スクショでも分かるよう、いつも高さの左に出す） */
     .mode-tag { font-size: 12px; font-weight: 900; color: #fff; border-radius: 999px; padding: 2px 9px; border: 2px solid #fff; white-space: nowrap; }
     .mode-tag.easy { background: #5fd68a; } .mode-tag.normal { background: #ffa24d; } .mode-tag.hard { background: #a184ff; }
+    .intro-insts { justify-content: center; }
+    .q-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: #2a2a3a; color: #fff; font-size: 15px; }
+    .help-pulse { position: relative; animation: helpPulse 1.1s ease-in-out infinite; box-shadow: 0 0 0 3px #ff7eb6; }
+    @keyframes helpPulse { 0%, 100% { box-shadow: 0 0 0 3px #ff7eb6; } 50% { box-shadow: 0 0 0 8px rgba(255,126,182,.35); } }
+    .help-arrow { position: fixed; z-index: 50; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 22px solid #ff5fa2; animation: arrowHop .8s ease-in-out infinite; pointer-events: none; filter: drop-shadow(0 2px 0 #fff); }
+    @keyframes arrowHop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
     .bgm-btn { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ffb3d6; background: #fff; color: #ff5fa2; font-size: 16px; font-weight: 900; padding: 0; line-height: 1; }
     .bgm-btn.off { color: #bbb; border-color: #ddd; text-decoration: line-through; }
     .bgm-insts { display: flex; gap: 6px; flex-wrap: wrap; }
