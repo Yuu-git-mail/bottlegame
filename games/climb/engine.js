@@ -458,8 +458,11 @@
     if (air > 1 || fell > 1) { pl.squash = 0.4; puff(player.position.x, player.position.y + 15, '#fff', 4); }
     pl.landH = hNow; pl.airMinY = player.position.y;
     if (gb && (gb.plat || gb.label === 'floor' || gb.label === 'static')) {
-      lastSafe = { x: player.position.x, y: player.position.y };
-      safeRef = gb.plat ? { p: gb.plat, ox: player.position.x - gb.position.x, oy: player.position.y - gb.position.y } : null;
+      // 崩れる床は戻り先にしない
+      if (!(gb.plat && gb.plat.kind === 'crumble')) {
+        lastSafe = { x: player.position.x, y: player.position.y };
+        safeRef = gb.plat && gb.plat.mv ? { p: gb.plat, ox: player.position.x - gb.position.x, oy: player.position.y - gb.position.y } : null;
+      }
       if (gb.plat && gb.plat.data && gb.plat.data.goal && !goalDone) onGoal();
     }
   }
@@ -483,6 +486,11 @@
     // 落ちてくる物
     var zi = zoneIdxAtY(cam.y - view.h / 2);
     var z = zoneAt(zi);
+    if (backCool > 0) {
+      backCool = Math.max(0, backCool - dt);
+      btnBack.classList.toggle('cool', backCool > 0);
+      btnBack.querySelector('.cnt').textContent = backCool > 0 ? Math.ceil(backCool) + '' : (MODES[mode].unlimited ? '∞' : String(inv.back));
+    }
     if (fxSlow > 0) { fxSlow -= dt; if (fxSlow <= 0) endSlow(); }
     if (fxStop > 0) { fxStop -= dt; if (fxStop <= 0) endStop(); }
     for (var pi = pickups.length - 1; pi >= 0; pi--) {
@@ -605,18 +613,32 @@
     if (safeRef && plats.indexOf(safeRef.p) >= 0) return { x: safeRef.p.body.position.x + safeRef.ox, y: safeRef.p.body.position.y + safeRef.oy };
     return lastSafe;
   }
+  var BACK_COOL = 2, backCool = 0, flagRef = null;
+  function flagPos() {
+    if (flagRef && plats.indexOf(flagRef.p) >= 0) { flag.x = flagRef.p.body.position.x + flagRef.ox; flag.y = flagRef.p.body.position.y + flagRef.oy; }
+    return flag;
+  }
   function useBack() {
+    if (backCool > 0) { GameHub.audio.bad(); return; }
     var g = !!pl.ground;
+    if (flag) flagPos();
     var belowFlag = flag && player.position.y > flag.y + 2 * PX;
     if (flag && (belowFlag || !g)) {
       if (!useItem('back')) return;
       warpTo(flag.x, flag.y, 'はたへ もどった');
+      backCool = BACK_COOL;
     } else if (!g) {
       var sp = safePos();
       if (!sp || !useItem('back')) return;
       warpTo(sp.x, sp.y, 'もどった');
+      backCool = BACK_COOL;
     } else {
+      var gp = pl.ground.plat;
+      if (gp && gp.kind === 'crumble') { floatText(player.position.x, player.position.y - 40, 'くずれる床には たてられない', '#c2457f', 1); GameHub.audio.bad(); return; }
+      if (pl.ground.prop) { floatText(player.position.x, player.position.y - 40, 'ここには たてられない', '#c2457f', 1); GameHub.audio.bad(); return; }
       flag = { x: player.position.x, y: player.position.y };
+      flagRef = gp && gp.mv ? { p: gp, ox: flag.x - gp.body.position.x, oy: flag.y - gp.body.position.y } : null;
+      backCool = 0.6;
       floatText(flag.x, flag.y - 40, 'はたを たてた', '#2fae62', 1);
       GameHub.audio.beep(520, 0.08);
       save();
@@ -691,7 +713,7 @@
       if (t.type === 'plat' && t.data && t.data.sign && !t.crumbled) drawSign(t);
     }
     drawPickups();
-    if (flag) drawFlag(flag.x, flag.y + 15);
+    if (flag) { flagPos(); drawFlag(flag.x, flag.y + 15); }
     if (pl.springWin > 0) {
       var k = pl.springWin / pl.springMax;
       ctx.strokeStyle = 'rgba(255,95,162,' + (0.35 + 0.5 * k) + ')'; ctx.lineWidth = 3;
@@ -1018,7 +1040,7 @@
     pl.landH = heightM(player.position.y); pl.airMinY = player.position.y;
     curZoneIdx = -1;
     lastSafe = { x: player.position.x, y: player.position.y }; safeRef = null;
-    flag = fresh ? null : store.get('flag', null);
+    flag = fresh ? null : store.get('flag', null); flagRef = null; backCool = 0;
     elMode.textContent = MODES[mode].name;
     updateItemUI();
     save();

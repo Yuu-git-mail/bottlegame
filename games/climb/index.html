@@ -39,7 +39,7 @@
     .item-btn.back { background: linear-gradient(#c9f7d9, #5fd68a); box-shadow: 0 3px 0 #33a862; }
     .item-btn.stop { background: linear-gradient(#e2d4ff, #a184ff); box-shadow: 0 3px 0 #6f53d1; }
     .item-btn:active { transform: translateY(2px); box-shadow: none; }
-    .item-btn.empty { filter: grayscale(.8); opacity: .55; }
+    .item-btn.empty, .item-btn.cool { filter: grayscale(.8); opacity: .55; }
     @media (max-width: 360px) { .climb-btn { width: 48px; } .climb-btn.jump { width: 78px; font-size: 17px; } .item-btn { width: 42px; height: 42px; } .item-btn .ico { font-size: 9px; } }
     @media (min-width: 600px) { .climb-btn { width: 70px; } .climb-btn.jump { width: 120px; } .item-btn { width: 56px; height: 56px; } .items { gap: 8px; } }
   </style>
@@ -73,7 +73,7 @@
             <li>2だんジャンプ: 空中でもう一度「ジャンプ」を押すと、ふわっともう 1 回跳べる。</li>
             <li>スロー: 6 秒のあいだ、ぽこも落ちてくる物も動く足場も、ぜんぶゆっくりになる。</li>
             <li>ストップ: 落ちてくる物が 4 秒その場で止まる。止まった物には乗れる。</li>
-            <li>もどる: 立っているときに押すと、その場に旗を立てる（何回でも）。空中で押すと最後に立っていた所へ、旗より下にいるときに押すと旗へ戻る（ここで 1 回使う）。</li>
+            <li>もどる: 立っているときに押すと、その場に旗を立てる（何回でも。くずれる床と落ちてきた物の上には立てられない）。使ったあと 2 秒は次を使えない。空中で押すと最後に立っていた所へ、旗より下にいるときに押すと旗へ戻る（ここで 1 回使う）。</li>
             <li>かんたん: 使いほうだい。ふつう: 回数に限りがあり、足場の上のシャボン玉で増える。むずかしい: たまにしか出ない。</li>
           </ul>
           <h3>操作</h3>
