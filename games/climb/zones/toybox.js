@@ -29,10 +29,10 @@
       var sx = -v.x * 0.2, sy = ((-v.y * 0.15) % 260 + 260) % 260;
       for (var k = -1; k < 4; k++) {
         var by = sy + k * 260 - 40;
-        ctx.fillStyle = 'rgba(200,140,90,.4)'; ctx.fillRect(0, by, v.w, 8);
+        ctx.fillStyle = 'rgba(200,140,90,.13)'; ctx.fillRect(0, by, v.w, 3); // 床に見えないよう薄く
         for (var i = 0; i < 6; i++) {
           var bx = ((i * 97 + sx) % (v.w + 120) + v.w + 120) % (v.w + 120) - 60;
-          ctx.fillStyle = 'rgba(' + [ '255,90,90', '255,210,60', '70,140,255', '80,200,110' ][(i + k + 8) % 4] + ',.28)';
+          ctx.fillStyle = 'rgba(' + [ '255,90,90', '255,210,60', '70,140,255', '80,200,110' ][(i + k + 8) % 4] + ',.16)';
           var t = (i + k + 8) % 3;
           if (t === 0) ctx.fillRect(bx, by - 30, 30, 30);
           else if (t === 1) { ctx.beginPath(); ctx.arc(bx + 15, by - 15, 15, 0, 6.28); ctx.fill(); }

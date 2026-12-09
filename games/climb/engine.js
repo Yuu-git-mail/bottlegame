@@ -12,7 +12,7 @@
   var GOAL_M = 1200;
   var MAX_PROPS = 42;
   var CAT_WORLD = 0x1, CAT_PLAYER = 0x2, CAT_PROP = 0x4, CAT_ONEWAY = 0x8;
-  var RUN = 3.5, JUMP = 8.9, BOUNCE = 15.5;
+  var RUN = 3.5, JUMP = 9.3, BOUNCE = 15.5;
 
   var ZONE_ORDER = ['candy', 'toybox', 'garden', 'town', 'beach', 'clouds', 'snow', 'machine', 'ghost', 'space'];
   // 読めなかった区間は手前の区間で埋める（並びと高さの対応を崩さない）
@@ -104,14 +104,13 @@
     var hard = Math.min(1, (i % ZONES.length) / Math.max(1, ZONES.length - 1) * 0.6 + lap * 0.3);
     // 区間の入口: 広い休憩所と看板
     if (i > 0) {
-      var rw = 300;
-      walker.y = y0 - 40;
-      walker.x = clamp(walker.x, rw / 2 + 40, WORLD_W - rw / 2 - 40);
+      var rw = 300, rp = reachable(rw, r);
+      walker.x = rp.x; walker.y = rp.y; walker.w = rw;
       addPlat(z, i, 'normal', walker.x, walker.y, rw, 22, { sign: (i * ZONE_M) + 'm ' + z.name, rest: true });
     }
-    var y = walker.y, x = walker.x, n = 0, prevW = walker.w || 200;
+    var y = walker.y, x = walker.x, n = 0, prevW = walker.w || 200, ly = y, lx = x;
     while (true) {
-      var dy = 70 + r() * (30 + hard * 12); // ジャンプは約 135px 上がる
+      var dy = 62 + r() * (24 + hard * 10); // ジャンプは約 150px 上がる。余裕を残す
       y -= dy;
       if (y < y1 + 80) break;
       var dir = r() < 0.5 ? -1 : 1;
@@ -122,19 +121,20 @@
       if (kind === 'seesaw') w = 200;
       if (kind === 'spinner') w = 170;
       // 縁と縁のすき間は 95px まで（高く上がるほど狭く）
-      var gapMax = 95 - Math.max(0, dy - 90) * 1.2;
+      var gapMax = 80 - Math.max(0, dy - 80) * 1.5;
       // 真上に重なると頭をぶつけるので、重なりは 30px まで
       var dx = (prevW + w) / 2 - 30 + r() * (gapMax + 30);
       if (x + dir * dx < w / 2 + 30 || x + dir * dx > WORLD_W - w / 2 - 30) dir = -dir;
       x = clamp(x + dir * dx, w / 2 + 30, WORLD_W - w / 2 - 30);
       prevW = w;
       addPlat(z, i, kind, x, y, w, kind === 'oneway' ? 16 : 20, { r: r(), path: true });
+      ly = y; lx = x;
       var ir = r(), it = r();
       if (ir < MODES[mode].itemRate && kind !== 'bounce') {
         var pid = i * 1000 + n;
         if (!gotItems[pid]) pickups.push({ id: pid, type: it < 0.5 ? 'jump2' : it < 0.75 ? 'slow' : 'stop', x: x, y: y - 46, ph: it * 6 });
       }
-      if (kind === 'bounce') { y -= 120; prevW = 400; }
+      if (kind === 'bounce') { y -= 120; prevW = 240; ly = y; lx = x; }
       n++;
       // 寄り道の足場（広さを出す）
       if (r() < 0.45) {
@@ -153,12 +153,22 @@
         addStatic(z, i, def, ox, y - 30 - r() * 40, (r() - 0.5) * 0.5);
       }
     }
-    walker.x = x; walker.y = y; walker.w = prevW;
+    walker.x = lx; walker.y = ly; walker.w = prevW; // 最後に置いた足場（ループを抜けた分の高さは捨てる）
     // てっぺん
     if (i === ZONES.length - 1 && lap === 0) {
-      addPlat(z, i, 'normal', WORLD_W / 2, y1 + 40, 360, 26, { goal: true, sign: 'てっぺん ' + GOAL_M + 'm' });
-      walker.x = WORLD_W / 2; walker.y = y1 + 40;
+      var gp = reachable(360, r);
+      addPlat(z, i, 'normal', gp.x, gp.y, 360, 26, { goal: true, sign: 'てっぺん ' + GOAL_M + 'm' });
+      walker.x = gp.x; walker.y = gp.y; walker.w = 360;
     }
+  }
+
+  // 前の足場（walker）から届く所に、幅 w の足場の位置を決める
+  function reachable(w, r) {
+    var dy = 66 + r() * 16;
+    var dir = r() < 0.5 ? -1 : 1;
+    var dx = ((walker.w || 200) + w) / 2 - 20 + r() * 50;
+    if (walker.x + dir * dx < w / 2 + 30 || walker.x + dir * dx > WORLD_W - w / 2 - 30) dir = -dir;
+    return { x: clamp(walker.x + dir * dx, w / 2 + 30, WORLD_W - w / 2 - 30), y: walker.y - dy };
   }
 
   function addPlat(z, zi, kind, x, y, w, h, data) {
@@ -231,7 +241,6 @@
     Composite.add(world, b);
     var t = { body: b, type: 'prop', def: def, zone: z, w: def.w, h: def.h, r: def.r, verts: b._lv, born: time };
     b.prop = t;
-    if (fxSlow > 0) { b._fa = b.frictionAir; b.frictionAir = 0.16; }
     props.push(t); things.push(t);
     trimProps();
   }
@@ -287,7 +296,7 @@
 
   // ---------- 1 歩 ----------
   function step() {
-    var prate = fxStop > 0 ? 0 : fxSlow > 0 ? 0.3 : 1;
+    var prate = fxStop > 0 ? 0 : 1;
     ptime += STEP / 1000 * prate;
     var t = ptime;
     // 動く足場・回る足場
@@ -428,7 +437,7 @@
 
   // ---------- 毎フレーム ----------
   function update(dt) {
-    acc += Math.min(dt, 0.1);
+    acc += Math.min(dt, 0.1) * (fxSlow > 0 ? 0.4 : 1);
     var n = 0;
     while (acc >= STEP / 1000 && n < 4) { step(); acc -= STEP / 1000; n++; }
     if (n === 4) acc = 0;
@@ -527,13 +536,11 @@
   function startSlow() {
     if (fxSlow > 0 || fxStop > 0 || !useItem('slow')) return;
     fxSlow = SLOW_SEC;
-    props.forEach(function (t) { t.body._fa = t.body.frictionAir; t.body.frictionAir = 0.16; });
     floatText(player.position.x, player.position.y - 40, 'スロー', '#4fb8ff', 1.2);
     GameHub.audio.beep(440, 0.2);
   }
   function endSlow() {
     fxSlow = 0;
-    props.forEach(function (t) { if (t.body._fa != null) { t.body.frictionAir = t.body._fa; t.body._fa = null; } });
   }
   function startStop() {
     if (fxStop > 0 || !useItem('stop')) return;
