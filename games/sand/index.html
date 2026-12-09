@@ -347,14 +347,17 @@
       if (inBoard(p)) { aim[d.i] = xFor(d.i, p.x); doPlace(d.i, aim[d.i]); }
     }
     if (window.PointerEvent) {
+      var activeId = null;
       canvas.addEventListener('pointerdown', function (e) {
         e.preventDefault(); H.audio.init();
+        if (activeId !== null && e.pointerType !== 'mouse' && !GameHub.pointerGone(e)) return;
+        activeId = e.pointerId;
         try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
         down(pt(e)); move(pt(e), false);
       });
-      canvas.addEventListener('pointermove', function (e) { move(pt(e), e.pointerType === 'mouse'); });
-      canvas.addEventListener('pointerup', function (e) { up(pt(e)); });
-      canvas.addEventListener('pointercancel', function () { drag = null; });
+      canvas.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse' && e.pointerId !== activeId) return; move(pt(e), e.pointerType === 'mouse'); });
+      canvas.addEventListener('pointerup', function (e) { if (e.pointerId !== activeId) return; activeId = null; up(pt(e)); });
+      canvas.addEventListener('pointercancel', function (e) { if (e.pointerId === activeId) { activeId = null; drag = null; } });
     } else {
       var tp = function (e) { var t = e.changedTouches[0]; return st.toBase(t.clientX, t.clientY); };
       canvas.addEventListener('touchstart', function (e) { e.preventDefault(); H.audio.init(); down(tp(e)); }, { passive: false });

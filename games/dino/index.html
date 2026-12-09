@@ -378,10 +378,13 @@
       function pm(y) { if (down && !ducked && y - sy > 30 && state === RUNNING) { ducked = true; duckPress(); } }
       function pu() { if (!down) return; down = false; jumpRelease(); if (ducked) duckRelease(); }
       if (window.PointerEvent) {
-        canvas.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button !== 0) return; pd(e.clientY); });
-        canvas.addEventListener('pointermove', function (e) { pm(e.clientY); });
-        canvas.addEventListener('pointerup', pu);
-        canvas.addEventListener('pointercancel', pu);
+        var pid = null;
+        canvas.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button !== 0) return; if (pid !== null && !GameHub.pointerGone(e)) return; pid = e.pointerId; pd(e.clientY); });
+        canvas.addEventListener('pointermove', function (e) { if (e.pointerId === pid) pm(e.clientY); });
+        function pend(e) { if (e.pointerId !== pid) return; pid = null; pu(); }
+        canvas.addEventListener('pointerup', pend);
+        canvas.addEventListener('pointercancel', pend);
+        canvas.addEventListener('lostpointercapture', pend);
       } else {
         canvas.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) pd(t.clientY); }, { passive: true });
         canvas.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) pm(t.clientY); }, { passive: true });

@@ -231,10 +231,17 @@
       active = false;
     }
     if (hasPointer) {
-      el.addEventListener('pointerdown', function (e) { start(e.clientX, e.clientY); });
-      el.addEventListener('pointermove', function (e) { move(e.clientX, e.clientY); });
-      el.addEventListener('pointerup', function (e) { end(e.clientX, e.clientY); });
-      el.addEventListener('pointercancel', function () { active = false; });
+      // 最初の指だけを追う（2 本目の指で起点が変わったり、別の指を離して誤タップにならないように）
+      var pid = null;
+      el.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (pid !== null && pid !== e.pointerId && !pointerGone(e)) return;
+        pid = e.pointerId; start(e.clientX, e.clientY);
+      });
+      el.addEventListener('pointermove', function (e) { if (e.pointerId === pid) move(e.clientX, e.clientY); });
+      el.addEventListener('pointerup', function (e) { if (e.pointerId !== pid) return; pid = null; end(e.clientX, e.clientY); });
+      el.addEventListener('pointercancel', function (e) { if (e.pointerId === pid) { pid = null; active = false; } });
+      window.addEventListener('blur', function () { pid = null; active = false; });
     } else {
       el.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) start(t.clientX, t.clientY); }, { passive: true });
       el.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) move(t.clientX, t.clientY); }, { passive: true });
@@ -244,6 +251,16 @@
       el.addEventListener('mouseup', function (e) { end(e.clientX, e.clientY); });
     }
   }
+
+  // いま画面に触れている指の本数（document の touch で数える）。
+  // 「最初の指だけ追う」処理の保険: 追っている指が残っているはずなのに指が 1 本も無ければ、
+  // 離した知らせを取りこぼしたとみなす（iPhone の Safari で起きる）。pointerdown は touchstart より先に来るので、
+  // そのとき数えている本数は新しい指を含まない。
+  var fingers = 0;
+  ['touchstart', 'touchend', 'touchcancel'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { fingers = e.touches.length; }, true);
+  });
+  function pointerGone(e) { return !e || e.pointerType !== 'touch' || fingers === 0; }
 
   // 押しっぱなし対応ボタン。onDown は押した瞬間、repeatMs があれば一定間隔で繰り返す
   // 指の操作は「いま触れている指の一覧（e.touches）」から毎回押し状態を決め直す。
@@ -526,6 +543,7 @@
     onTap: onTap,
     swipe: swipe,
     holdButton: holdButton,
+    pointerGone: pointerGone,
     dpad: dpad,
     keys: keys,
     store: store,

@@ -708,7 +708,7 @@
     loop.start();
 
     // ---- 入力 ----
-    var dragging = false, dragX = 0, dragSq = 0;
+    var dragging = false, dragX = 0, dragSq = 0, dragId = null;
     function dragStart(cx, cy) { dragging = true; dragX = cx; dragSq = g ? g.x : 0; }
     function dragMove(cx) {
       if (!dragging || !g || !running) return;
@@ -717,10 +717,10 @@
       input.x = Math.max(-CFG.X_LIMIT, Math.min(CFG.X_LIMIT, dragSq + (cx - dragX) / halfPx * 1.3));
     }
     if (window.PointerEvent) {
-      canvas.addEventListener('pointerdown', function (e) { dragStart(e.clientX, e.clientY); e.preventDefault(); });
-      canvas.addEventListener('pointermove', function (e) { dragMove(e.clientX); });
-      canvas.addEventListener('pointerup', function () { dragging = false; });
-      canvas.addEventListener('pointercancel', function () { dragging = false; });
+      canvas.addEventListener('pointerdown', function (e) { if (dragging && !GameHub.pointerGone(e)) return; dragId = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } dragStart(e.clientX, e.clientY); e.preventDefault(); });
+      canvas.addEventListener('pointermove', function (e) { if (e.pointerId === dragId) dragMove(e.clientX); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { canvas.addEventListener(ev, function (e) { if (e.pointerId === dragId) { dragging = false; dragId = null; } }); });
+      window.addEventListener('blur', function () { dragging = false; dragId = null; });
     } else {
       canvas.addEventListener('touchstart', function (e) { dragStart(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
       canvas.addEventListener('touchmove', function (e) { dragMove(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
