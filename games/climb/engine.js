@@ -37,15 +37,15 @@
   var input = { l: false, r: false, j: false };
   // むずかしさとアイテム
   var MODES = {
-    easy:   { name: 'かんたん', start: { jump2: 0, slow: 0, stop: 0, back: 0 }, unlimited: true, itemRate: 0 },
-    normal: { name: 'ふつう', start: { jump2: 3, slow: 1, stop: 1, back: 2 }, unlimited: false, itemRate: 0.09 },
-    hard:   { name: 'むずかしい', start: { jump2: 1, slow: 0, stop: 0, back: 0 }, unlimited: false, itemRate: 0.025 }
+    easy:   { name: 'かんたん', start: { jump2: 0, slow: 0, stop: 0, back: 0 }, unlimited: true, itemRate: 0, springWin: 0.6 },
+    normal: { name: 'ふつう', start: { jump2: 3, slow: 1, stop: 1, back: 2 }, unlimited: false, itemRate: 0.09, springWin: 0.5 },
+    hard:   { name: 'むずかしい', start: { jump2: 1, slow: 0, stop: 0, back: 0 }, unlimited: false, itemRate: 0.025, springWin: 0.4 }
   };
   var ITEMS = { jump2: { name: '2だんジャンプ', c: '#ffd93d' }, slow: { name: 'スロー', c: '#9fe3ff' }, stop: { name: 'ストップ', c: '#b28dff' }, back: { name: 'もどる', c: '#5fd68a' } };
   var mode = 'normal', inv = { jump2: 0, slow: 0, stop: 0, back: 0 }, pickups = [], gotItems = {};
   var fxSlow = 0, fxStop = 0, ptime = 0, frozen = [];
   var SLOW_SEC = 6, STOP_SEC = 4, INV_MAX = 9;
-  var pl = { ground: null, groundT: 0, coyote: 0, jbuf: 0, stun: 0, face: 1, squash: 0, blink: 0, landH: 0, wasGround: false, airMinY: 0, holdJump: false, airJump: 1 };
+  var pl = { ground: null, groundT: 0, coyote: 0, jbuf: 0, stun: 0, face: 1, squash: 0, blink: 0, landH: 0, wasGround: false, airMinY: 0, holdJump: false, airJump: 1, pressT: -9, springWin: 0, springMax: 1, noCut: false, springPad: null };
   var cam = { x: 0, y: 0 }, view = { w: 400, h: 600, scale: 1, cssW: 400, cssH: 600 };
   var respawns = [];
   var dropT = 2, time = 0, acc = 0, saveT = 0, lastSafe = null, safeRef = null, flag = null;
@@ -275,9 +275,16 @@
           var o = pb === a ? b : a;
           if (o.isStatic) return;
           if (o.position.y < pb.position.y - 4) {
-            Body.setVelocity(o, { x: o.velocity.x, y: o === player ? -BOUNCE : -11 });
             pb.plat.boing = 1;
-            if (o === player) { GameHub.audio.beep(880, 0.08); setTimeout(function () { GameHub.audio.beep(1320, 0.1); }, 60); puff(o.position.x, pb.position.y - 8, '#ff9ccf', 8); pl.squash = -0.5; }
+            if (o !== player) { Body.setVelocity(o, { x: o.velocity.x, y: -11 }); return; }
+            // 主人公: 触れる少し前か、触れてから決まった秒数のうちにジャンプを押すと大ジャンプ
+            if (time - pl.pressT <= SPRING_PRE) { bigSpring(pb.plat); }
+            else {
+              Body.setVelocity(player, { x: player.velocity.x, y: -SPRING_SMALL });
+              pl.noCut = true; pl.springWin = MODES[mode].springWin; pl.springMax = pl.springWin; pl.springPad = pb.plat;
+              GameHub.audio.beep(520, 0.06);
+              puff(o.position.x, pb.position.y - 8, '#ff9ccf', 4); pl.squash = -0.3;
+            }
           }
         }
       });
@@ -292,6 +299,28 @@
         }
       }
     });
+  }
+
+  var SPRING_PRE = 0.15, SPRING_SMALL = 6.5;
+  function bigSpring(plat) {
+    Body.setVelocity(player, { x: player.velocity.x, y: -BOUNCE });
+    pl.noCut = true; pl.springWin = 0; pl.jbuf = 0; pl.pressT = -9;
+    if (plat) plat.boing = 1;
+    GameHub.audio.beep(880, 0.08); setTimeout(function () { GameHub.audio.beep(1320, 0.1); }, 60);
+    puff(player.position.x, player.position.y + 15, '#ff9ccf', 10); pl.squash = -0.5;
+    floatText(player.position.x, player.position.y - 34, 'びよーん！', '#ff5fa2');
+  }
+  // 足もとのすぐ下にばねがあるか（落ちながら早押ししたとき 2だんジャンプに化けないように）
+  function springBelow() {
+    if (player.velocity.y <= 0) return false;
+    var fx0 = player.position.x, feet = player.position.y + 15;
+    for (var i = 0; i < plats.length; i++) {
+      var p = plats[i];
+      if (p.kind !== 'bounce') continue;
+      var b = p.body.position;
+      if (Math.abs(b.x - fx0) < p.w / 2 + 14 && b.y - feet > -6 && b.y - feet < 60) return true;
+    }
+    return false;
   }
 
   // ---------- 1 歩 ----------
@@ -334,6 +363,11 @@
     if (!g && !dir) target = player.velocity.x; // 空中で手を離したら慣性のまま
     var vx = player.velocity.x + (target - player.velocity.x) * a;
     var vy = player.velocity.y;
+    // ばねに触れたあとの受付時間
+    if (pl.springWin > 0) {
+      pl.springWin = Math.max(0, pl.springWin - STEP / 1000);
+      if (pl.jbuf > 0) { bigSpring(pl.springPad); vy = -BOUNCE; }
+    }
     // ジャンプ（先行入力とコヨーテ）
     if (pl.jbuf > 0 && pl.coyote > 0 && pl.stun <= 0.2) {
       vy = -JUMP + Math.min(0, g ? g.velocity.y : 0);
@@ -342,14 +376,15 @@
       puff(player.position.x, player.position.y + 15, '#ffffff', 5);
       GameHub.audio.beep(620, 0.06);
     }
-    else if (pl.jbuf > 0 && pl.airJump > 0 && pl.stun <= 0 && pl.coyote <= 0 && useItem('jump2', true)) {
+    else if (pl.jbuf > 0 && pl.airJump > 0 && pl.stun <= 0 && pl.coyote <= 0 && pl.springWin <= 0 && !springBelow() && useItem('jump2', true)) {
       // 空中でもう 1 回（少し弱い）
       vy = -JUMP * 0.8; pl.jbuf = 0; pl.airJump = 0; pl.holdJump = true; pl.squash = -0.3;
       for (var q = 0; q < 6; q++) particles.push({ x: player.position.x, y: player.position.y + 12, vx: (fx() - 0.5) * 4, vy: fx() * 1.5, life: 0.5, max: 0.5, c: pick(['#ffd93d', '#ff9ec7', '#9fe3ff']), s: 3 + fx() * 2, star: true });
       GameHub.audio.beep(880, 0.05);
     }
     if (!input.j) pl.holdJump = false;
-    if (vy < 0 && !pl.holdJump) vy += 0.42; // 短く押すと低く
+    if (vy >= 0) pl.noCut = false;
+    if (vy < 0 && !pl.holdJump && !pl.noCut) vy += 0.42; // 短く押すと低く（ばねは別）
     if (vy > 15) vy = 15;
     Body.setVelocity(player, { x: vx, y: vy });
 
@@ -657,6 +692,13 @@
     }
     drawPickups();
     if (flag) drawFlag(flag.x, flag.y + 15);
+    if (pl.springWin > 0) {
+      var k = pl.springWin / pl.springMax;
+      ctx.strokeStyle = 'rgba(255,95,162,' + (0.35 + 0.5 * k) + ')'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(player.position.x, player.position.y, 18 + 26 * k, 0, 6.28); ctx.stroke();
+      ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#fff';
+      ctx.strokeText('いま！', player.position.x, player.position.y - 32); ctx.fillStyle = '#ff5fa2'; ctx.fillText('いま！', player.position.x, player.position.y - 32);
+    }
     drawPlayer();
     for (i = 0; i < particles.length; i++) {
       var q = particles[i];
@@ -935,7 +977,7 @@
   function bindBtn(id, key) {
     GameHub.holdButton(document.getElementById(id), function () {
       input[key] = true;
-      if (key === 'j') pl.jbuf = 0.14;
+      if (key === 'j') { pl.jbuf = 0.14; pl.pressT = time; }
     }, function () { input[key] = false; });
   }
   bindBtn('btn-l', 'l'); bindBtn('btn-r', 'r'); bindBtn('btn-j', 'j');
@@ -944,7 +986,7 @@
   document.addEventListener('keydown', function (e) {
     var k = keyMap[e.key]; if (!k) return;
     e.preventDefault();
-    if (k === 'j' && !e.repeat) pl.jbuf = 0.14;
+    if (k === 'j' && !e.repeat) { pl.jbuf = 0.14; pl.pressT = time; }
     input[k] = true;
   });
   document.addEventListener('keyup', function (e) { var k = keyMap[e.key]; if (k) input[k] = false; });
@@ -1013,7 +1055,7 @@
   window.__dbg = {
     state: function () { return { x: Math.round(player.position.x), y: Math.round(player.position.y), m: heightM(player.position.y), best: best, ground: !!pl.ground, props: props.length, things: things.length, zones: genZones, zone: zoneAt(zoneIdxAtY(player.position.y)).key, loaded: Object.keys(CLIMB.zones) }; },
     tp: function (m) { var y = -m * PX; ensureZones(zoneIdxAtY(y) + 1); var bestP = null, bd = 1e9; plats.forEach(function (p) { var d = Math.abs(p.body.position.y - y); if (d < bd && p.kind !== 'bounce') { bd = d; bestP = p; } }); if (bestP) { Body.setPosition(player, { x: bestP.body.position.x, y: bestP.body.position.y - 40 }); Body.setVelocity(player, { x: 0, y: 0 }); cam.x = player.position.x; cam.y = player.position.y; } return this.state(); },
-    jump: function () { pl.jbuf = 0.14; input.j = true; }, pl: pl, player: function () { return player; },
+    jump: function () { pl.jbuf = 0.14; pl.pressT = time; input.j = true; }, pl: pl, player: function () { return player; },
     plats: function () { return plats; }, cam: cam, back: function () { useBack(); }, flag: function () { return flag; }, inv: function () { return { mode: mode, inv: inv, pickups: pickups.length, slow: fxSlow, stop: fxStop }; }, slow: function () { startSlow(); }, stopFx: function () { startStop(); },
     input: input, drop: function (n) { for (var i = 0; i < (n || 1); i++) spawnProp(zoneAt(zoneIdxAtY(player.position.y)), player.position.x + (fx() - 0.5) * 200, player.position.y - 300); },
     step: function (n) { for (var i = 0; i < n; i++) step(); }
