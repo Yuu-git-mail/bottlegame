@@ -31,6 +31,10 @@
     .chip { border: 2px solid #ffd1e6; background: #fff; color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
     .chip.on { background: var(--pink); border-color: var(--pink); color: #fff; }
     input[type=range] { flex: 1; min-width: 120px; accent-color: var(--pink); }
+    .opts { margin-top: 8px; }
+    .opts summary { font-size: 13px; font-weight: 800; color: var(--pink-d); cursor: pointer; list-style: none; text-align: center; padding: 4px; }
+    .opts summary::before { content: '▼ '; font-size: 10px; } .opts[open] summary::before { content: '▲ '; }
+    .ctl .mute { width: auto; height: 40px; border-radius: 12px; font-size: 13px; padding: 0 10px; }
     .mute { border: 2px solid #ffd1e6; background: #fff; border-radius: 12px; padding: 5px 10px; font-weight: 800; color: var(--pink-d); }
     .mute.on { background: #ffd1e6; }
     /* 一覧 */
@@ -62,11 +66,14 @@
           <button type="button" id="b-prev" aria-label="まえの曲">◀◀</button>
           <button type="button" class="big" id="b-play" aria-label="再生">▶</button>
           <button type="button" id="b-next" aria-label="つぎの曲">▶▶</button>
+          <button type="button" class="mute" id="mute">けす</button>
         </div>
+        <details class="opts" id="opts"><summary id="opts-sum">おと・ながしかた・おおきさ</summary>
         <div class="row"><span>おと</span><div class="chips" id="insts"></div></div>
         <div class="row"><span>ながしかた</span><div class="chips" id="modes"></div></div>
-        <div class="row"><span>おおきさ</span><input type="range" id="vol" min="0" max="100"><button type="button" class="mute" id="mute">けす</button></div>
+        <div class="row"><span>おおきさ</span><input type="range" id="vol" min="0" max="100"></div>
         <div class="row"><label><input type="checkbox" id="awake"> 画面をつけたままにする（ながしっぱなし用）</label></div>
+        </details>
       </div>
     </div>
     <div class="filters chips" id="filters"></div>
@@ -133,6 +140,7 @@
       chips(document.getElementById('filters'), [['all', 'ぜんぶ'], ['pd', 'クラシック・みんよう'], ['original', 'オリジナル']].concat(Object.keys(tags).map(function (t) { return [t, '#' + t]; })), cfg.filter, function (k) {
         cfg.filter = k; set('filter', k); render();
       });
+      document.getElementById('opts-sum').textContent = Music.INST[cfg.inst].name + ' ・ ' + { one: '1きょく くりかえし', order: 'じゅんばん', shuffle: 'シャッフル' }[cfg.mode] + ' ・ おおきさ ' + cfg.vol;
       var m = document.getElementById('mute'); m.classList.toggle('on', cfg.muted); m.textContent = cfg.muted ? 'けしてる' : 'けす';
     }
     function render() {
@@ -178,7 +186,7 @@
       else { var v = visible(); var last = get('last', null); start(last && Music.songs[last] ? last : (v[0] && v[0].id)); }
     };
     var vol = document.getElementById('vol'); vol.value = cfg.vol;
-    vol.oninput = function () { cfg.vol = Number(vol.value); set('vol', cfg.vol); Music.setVolume(cfg.vol / 100); };
+    vol.oninput = function () { cfg.vol = Number(vol.value); set('vol', cfg.vol); Music.setVolume(cfg.vol / 100); renderControls(); };
     document.getElementById('mute').onclick = function () { cfg.muted = !cfg.muted; set('muted', cfg.muted); Music.setMuted(cfg.muted); renderControls(); };
     // 画面をつけたまま（対応している端末だけ）
     var lock = null, awake = document.getElementById('awake');
