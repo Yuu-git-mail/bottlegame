@@ -116,7 +116,7 @@
         if (!gotItems[pid]) pickups.push({ id: pid, type: type, x: WORLD_W / 2 + side * (80 + step * 70), y: -34, ph: k });
       });
     }
-    var y = walker.y, x = walker.x, n = 0, prevW = walker.w || 200, ly = y, lx = x;
+    var y = walker.y, x = walker.x, n = 0, prevW = walker.w || 200, ly = y, lx = x, cands = [];
     while (true) {
       var dy = 62 + r() * (24 + hard * 10); // ジャンプは約 150px 上がる。余裕を残す
       y -= dy;
@@ -155,12 +155,48 @@
         if (Math.abs(sx - x) > (w + sw) / 2 + 40) addPlat(z, i, sk, sx, y - r() * 40, sw, sk === 'oneway' ? 16 : 20, { r: r(), side: true });
       }
       // 区間の名物（大きな固定の物）
-      if (z.statics && z.statics.length && r() < 0.16) {
+      // 置き場所の候補だけ決め、区間を作り終えてから足場とぶつからない物だけ置く
+      if (z.statics && z.statics.length && r() < 0.3) {
         var def = z.statics[Math.floor(r() * z.statics.length)];
         var ox = clamp(x + (r() < 0.5 ? -1 : 1) * (200 + r() * 180), 120, WORLD_W - 120);
-        addStatic(z, i, def, ox, y - 30 - r() * 40, (r() - 0.5) * 0.5);
+        cands.push({ def: def, x: ox, y: y - 30 - r() * 40, a: (r() - 0.5) * 0.5 });
       }
     }
+    // 名物: どの足場とも、横 70px・上 150px・下 60px 以上あけられる所だけ（足場をふさがない）
+    var placed = 0;
+    function fits(bb) {
+      for (var k = 0; k < plats.length; k++) {
+        var p = plats[k];
+        if (p.zi < i - 1) continue;
+        var ax = (p.mv ? p.mv.ax : 0) + 70, ay = (p.mv ? p.mv.ay : 0), hw = p.w / 2;
+        if (bb.max.x > p.x0 - hw - ax && bb.min.x < p.x0 + hw + ax && bb.max.y > p.y0 - 150 - ay && bb.min.y < p.y0 + 60 + ay) return false;
+      }
+      for (k = 0; k < things.length; k++) {
+        var o = things[k];
+        if (o.type !== 'static') continue;
+        var ob = o.body.bounds;
+        if (bb.max.x > ob.min.x - 60 && bb.min.x < ob.max.x + 60 && bb.max.y > ob.min.y - 60 && bb.min.y < ob.max.y + 60) return false;
+      }
+      return bb.min.x > 10 && bb.max.x < WORLD_W - 10;
+    }
+    cands.forEach(function (c) {
+      if (placed >= 3 || c.y < y1 + 260) return; // 次の区間の入口の足場に近すぎる
+      var b = makeBody(c.def, c.x, c.y, { isStatic: true, friction: c.def.friction != null ? c.def.friction : 0.8, label: 'static' });
+      if (!b) return;
+      Body.setAngle(b, c.def.angle != null ? c.def.angle : c.a);
+      // 横にずらしながら、足場をふさがない所を探す
+      var offs = [0, 160, -160, 320, -320, 480, -480, 640, -640], ok = false, px = c.x;
+      for (var t = 0; t < offs.length && !ok; t++) {
+        var nx = c.x + offs[t];
+        if (nx < 100 || nx > WORLD_W - 100) continue;
+        Body.setPosition(b, { x: nx, y: c.y });
+        if (fits(b.bounds)) ok = true;
+      }
+      if (!ok) return;
+      placed++;
+      Composite.add(world, b);
+      things.push({ body: b, type: 'static', def: c.def, zone: z, zi: i, w: c.def.w, h: c.def.h, r: c.def.r, verts: b._lv });
+    });
     walker.x = lx; walker.y = ly; walker.w = prevW; // 最後に置いた足場（ループを抜けた分の高さは捨てる）
     // てっぺん
     if (i === ZONES.length - 1 && lap === 0) {
@@ -1236,7 +1272,7 @@
     state: function () { return { x: Math.round(player.position.x), y: Math.round(player.position.y), m: heightM(player.position.y), best: best, ground: !!pl.ground, props: props.length, things: things.length, zones: genZones, zone: zoneAt(zoneIdxAtY(player.position.y)).key, loaded: Object.keys(CLIMB.zones) }; },
     tp: function (m) { var y = -m * PX; ensureZones(zoneIdxAtY(y) + 1); var bestP = null, bd = 1e9; plats.forEach(function (p) { var d = Math.abs(p.body.position.y - y); if (d < bd && p.kind !== 'bounce') { bd = d; bestP = p; } }); if (bestP) { Body.setPosition(player, { x: bestP.body.position.x, y: bestP.body.position.y - 40 }); Body.setVelocity(player, { x: 0, y: 0 }); cam.x = player.position.x; cam.y = player.position.y; } return this.state(); },
     jump: function () { pl.jbuf = 0.14; pl.pressT = time; input.j = true; }, pl: pl, player: function () { return player; },
-    plats: function () { return plats; }, cam: cam, back: function () { useBack(); }, j2: function () { startJump2(); }, flag: function () { return flag; }, inv: function () { return { mode: mode, inv: inv, pickups: pickups.length, slow: fxSlow, stop: fxStop, j2: fxJump2, j2Cool: j2Cool }; }, slow: function () { startSlow(); }, stopFx: function () { startStop(); },
+    plats: function () { return plats; }, statics: function () { return things.filter(function (t) { return t.type === 'static'; }); }, cam: cam, back: function () { useBack(); }, j2: function () { startJump2(); }, flag: function () { return flag; }, inv: function () { return { mode: mode, inv: inv, pickups: pickups.length, slow: fxSlow, stop: fxStop, j2: fxJump2, j2Cool: j2Cool }; }, slow: function () { startSlow(); }, stopFx: function () { startStop(); },
     input: input, drop: function (n) { for (var i = 0; i < (n || 1); i++) spawnProp(zoneAt(zoneIdxAtY(player.position.y)), player.position.x + (fx() - 0.5) * 200, player.position.y - 300); },
     step: function (n) { for (var i = 0; i < n; i++) step(); }
   };
