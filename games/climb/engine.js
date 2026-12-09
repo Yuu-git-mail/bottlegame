@@ -331,6 +331,50 @@
     return false;
   }
 
+  // ---------- 案内の後ろで動くデモ ----------
+  var demo = false, demoT = null, demoCd = 0, demoStuck = 0, demoBest = 0;
+  function nextPathAbove(y) {
+    var best = null;
+    for (var i = 0; i < plats.length; i++) {
+      var p = plats[i], d = p.data;
+      if (!d || !(d.path || d.rest) || p.kind === 'bounce' || p.kind === 'spinner' || p.kind === 'seesaw') continue;
+      var py = p.body.position.y;
+      if (py < y - 20 && (!best || py > best.body.position.y)) best = p;
+    }
+    return best;
+  }
+  function demoInput() {
+    input.l = input.r = false;
+    var g = pl.ground, y = player.position.y;
+    if (g && (!demoT || plats.indexOf(demoT) < 0 || demoT.body.position.y > y - 20)) demoT = nextPathAbove(y);
+    var t = demoT;
+    if (!t) return;
+    var tb = t.body.position, half = t.w / 2, dx = tb.x - player.position.x, feet = y + 15, ttop = tb.y - t.h / 2;
+    var launchX = tb.x + (dx > 0 ? -1 : 1) * (half + 16);
+    if (g) {
+      var gx = g.position.x, gw = g.plat ? g.plat.w : 3000;
+      var d = clamp(launchX, gx - gw / 2 + 6, gx + gw / 2 - 6) - player.position.x;
+      if (Math.abs(d) > 5) { if (d > 0) input.r = true; else input.l = true; input.j = false; }
+      else if (demoCd <= 0) { pl.jbuf = 0.14; pl.pressT = time; input.j = true; demoCd = 25; }
+    } else {
+      input.j = true;
+      if (feet > ttop - 4 && Math.abs(dx) < half + 14) { if (dx > 0) input.l = true; else input.r = true; }
+      else if (feet <= ttop - 4 || (player.velocity.y < 0 && Math.abs(dx) > half + 40)) { if (Math.abs(dx) > 6) { if (dx > 0) input.r = true; else input.l = true; } }
+    }
+    demoCd--;
+    // 詰まったら次の足場へ（デモだけ）
+    var h = heightM(y);
+    if (h > demoBest) { demoBest = h; demoStuck = 0; } else demoStuck++;
+    if (demoStuck > 60 * 4) { demoStuck = 0; Body.setPosition(player, { x: tb.x, y: tb.y - 40 }); Body.setVelocity(player, { x: 0, y: 0 }); }
+  }
+  function startDemo() {
+    demo = true; demoT = null; demoBest = 0; demoStuck = 0;
+    newWorld((Math.random() * 1e9) >>> 0);
+    pickups = [];
+    cam.x = player.position.x; cam.y = player.position.y - 100;
+    pl.landH = 0; pl.airMinY = player.position.y; curZoneIdx = -1;
+  }
+
   // ---------- 1 歩 ----------
   function step() {
     var prate = fxStop > 0 ? 0 : 1;
@@ -361,6 +405,7 @@
       if (p.boing) p.boing = Math.max(0, p.boing - 0.06);
     }
     // 主人公の操作
+    if (demo) demoInput();
     var dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
     if (dir) pl.face = dir;
     var g = pl.ground, gv = 0;
@@ -583,12 +628,12 @@
     pl.blink -= dt; if (pl.blink < -0.12) pl.blink = 2 + fx() * 3;
     // 表示
     var h = heightM(py);
-    if (h > best) { best = h; }
+    if (h > best && !demo) { best = h; }
     elH.textContent = h + 'm';
     elBest.textContent = best + 'm';
     var zNow = zoneIdxAtY(py - 20);
     if (zNow !== curZoneIdx) {
-      if (curZoneIdx >= 0 && zNow > curZoneIdx) { GameHub.toast(zoneAt(zNow).name); GameHub.audio.good(); }
+      if (curZoneIdx >= 0 && zNow > curZoneIdx && !demo) { GameHub.toast(zoneAt(zNow).name); GameHub.audio.good(); }
       curZoneIdx = zNow;
       elZone.textContent = zoneAt(zNow).name;
     }
@@ -700,6 +745,7 @@
   function heightM(y) { return Math.max(0, Math.round((-y - 15) / PX)); }
 
   function save() {
+    if (demo) return;
     store.set('seed', seed);
     store.set('best_' + mode, best);
     store.set('inv', inv);
@@ -1122,20 +1168,58 @@
     save();
   }
 
-  var MODE_HTML = '<p style="font-size:14px;line-height:1.6;text-align:left">' +
-    '<b>かんたん</b> … 2だんジャンプ・スロー・ストップ・もどるが使いほうだい<br>' +
-    '<b>ふつう</b> … スタートのまわりのアイテムを拾うと使える。とちゅうでもときどき<br>' +
-    '<b>むずかしい</b> … アイテムは最初は無し。とちゅうでたまに出る</p>';
-  function chooseMode(title, lead, withCancel) {
-    var bs = ['easy', 'normal', 'hard'].map(function (m) {
-      return { label: MODES[m].name, onClick: function () { store.set('mode', m); start(true); } };
-    });
-    if (withCancel) bs.push({ label: 'やめる', secondary: true, onClick: function () {} });
-    GameHub.overlay({ title: title, html: lead + MODE_HTML, buttons: bs });
+  // ---------- はじめの案内（世界観 → ボタンの調整 → むずかしさ） ----------
+  var intro = document.getElementById('intro'), introCard = document.getElementById('intro-card');
+  var adjBox = document.getElementById('adj-box'), adjHome = adjBox ? adjBox.parentNode : null, adjNext = adjBox ? adjBox.nextSibling : null;
+  var introFrom = 'first';
+  function bounceTitle(t) {
+    return '<h2 class="intro-title">' + t.split('').map(function (c, i) { return '<span style="animation-delay:' + (i * 0.07) + 's">' + c + '</span>'; }).join('') + '</h2>';
   }
-  window.resetGame = function () {
-    chooseMode('最初から？', '<p>地面からのぼりなおします。足場の並びも新しくなります。ベストはむずかしさごとに残ります。</p>', true);
-  };
+  function dots(n) { return '<div class="intro-dots">' + [0, 1, 2].map(function (i) { return '<i' + (i === n ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
+  function showCard(html, cls) {
+    if (adjBox && adjBox.parentNode !== adjHome) adjHome.insertBefore(adjBox, adjNext);
+    introCard.className = 'intro-card ' + (cls || '');
+    introCard.innerHTML = html;
+    void introCard.offsetWidth; introCard.classList.add('pop');
+    intro.classList.remove('hidden');
+  }
+  function introStory() {
+    if (!demo) startDemo();
+    showCard(bounceTitle('そらまでのぼろう') +
+      '<p class="intro-story">ぽこは ふわふわの しろいうさぎ。<br>そらの いちばん うえには、<br>ねがいが かなう ほしが あるんだって。<br>おかしの おかから うちゅうまで、<br>ぴょんぴょん のぼっていこう！</p>' +
+      dots(0) + '<div class="intro-btns"><button type="button" class="ib main" id="ib-next">つぎへ</button></div>', 'story');
+    document.getElementById('ib-next').onclick = introAdjust;
+  }
+  function introAdjust() {
+    demo = false; input.l = input.r = input.j = false;
+    showCard('<h3 class="intro-h">ボタンを 押しやすく</h3><p class="intro-sub">下のボタンで ぽこを動かして ためせます。<br>あとから「?」でも かえられます。</p><div id="adj-slot"></div>' +
+      dots(1) + '<div class="intro-btns"><button type="button" class="ib" id="ib-back">もどる</button><button type="button" class="ib main" id="ib-next">つぎへ</button></div>', 'adjust');
+    if (adjBox) document.getElementById('adj-slot').appendChild(adjBox);
+    document.getElementById('ib-back').onclick = introFrom === 'reset' ? introMode : introStory;
+    document.getElementById('ib-next').onclick = introMode;
+  }
+  function introMode() {
+    if (introFrom === 'first' && !demo) startDemo();
+    var desc = { easy: 'アイテム つかいほうだい', normal: 'スタートの アイテムを ひろって つかう', hard: 'アイテムは とちゅうで たまに' };
+    showCard('<h3 class="intro-h">' + (introFrom === 'reset' ? 'さいしょから のぼる？' : 'むずかしさを えらんでね') + '</h3>' +
+      (introFrom === 'reset' ? '<p class="intro-sub">足場の ならびも あたらしくなります。ベストは のこります。</p>' : '') +
+      '<div class="mode-btns">' + ['easy', 'normal', 'hard'].map(function (m) {
+        return '<button type="button" class="mode-btn ' + m + '" data-m="' + m + '"><b>' + MODES[m].name + '</b><small>' + desc[m] + '</small></button>';
+      }).join('') + '</div>' +
+      dots(2) + '<div class="intro-btns">' + (introFrom === 'reset' ? '<button type="button" class="ib" id="ib-cancel">やめる</button><button type="button" class="ib" id="ib-adj">ボタンの調整</button>' : '<button type="button" class="ib" id="ib-back">もどる</button>') + '</div>', 'mode');
+    Array.prototype.forEach.call(introCard.querySelectorAll('.mode-btn'), function (b) {
+      b.onclick = function () { closeIntro(); store.set('mode', b.getAttribute('data-m')); store.set('seen2', true); start(true); GameHub.audio.good(); };
+    });
+    var bb = document.getElementById('ib-back'); if (bb) bb.onclick = introAdjust;
+    var ba = document.getElementById('ib-adj'); if (ba) ba.onclick = introAdjust;
+    var bc = document.getElementById('ib-cancel'); if (bc) bc.onclick = closeIntro;
+  }
+  function closeIntro() {
+    if (adjBox && adjBox.parentNode !== adjHome) adjHome.insertBefore(adjBox, adjNext);
+    intro.classList.add('hidden');
+    demo = false; input.l = input.r = input.j = false;
+  }
+  window.resetGame = function () { introFrom = 'reset'; introMode(); };
 
   layout();
   start(false);
@@ -1144,13 +1228,11 @@
   loop.start();
   window.addEventListener('focus', function () { if (!document.hidden) loop.pause(false); });
 
-  if (!store.get('seen', false)) {
-    store.set('seen', true);
-    chooseMode('そらまでのぼろう', '<p>ぽこといっしょに、足場をぴょんぴょん。どこまで高くのぼれるかな？</p>', false);
-  }
+  if (!store.get('seen2', false)) { introFrom = 'first'; introStory(); }
 
   // 監督用
   window.__dbg = {
+    intro: function (n) { introFrom = 'first'; [introStory, introAdjust, introMode][n || 0](); }, demo: function () { return demo; },
     state: function () { return { x: Math.round(player.position.x), y: Math.round(player.position.y), m: heightM(player.position.y), best: best, ground: !!pl.ground, props: props.length, things: things.length, zones: genZones, zone: zoneAt(zoneIdxAtY(player.position.y)).key, loaded: Object.keys(CLIMB.zones) }; },
     tp: function (m) { var y = -m * PX; ensureZones(zoneIdxAtY(y) + 1); var bestP = null, bd = 1e9; plats.forEach(function (p) { var d = Math.abs(p.body.position.y - y); if (d < bd && p.kind !== 'bounce') { bd = d; bestP = p; } }); if (bestP) { Body.setPosition(player, { x: bestP.body.position.x, y: bestP.body.position.y - 40 }); Body.setVelocity(player, { x: 0, y: 0 }); cam.x = player.position.x; cam.y = player.position.y; } return this.state(); },
     jump: function () { pl.jbuf = 0.14; pl.pressT = time; input.j = true; }, pl: pl, player: function () { return player; },
