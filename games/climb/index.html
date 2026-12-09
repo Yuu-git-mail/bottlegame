@@ -52,6 +52,44 @@
     .item-btn.empty, .item-btn.cool { filter: grayscale(.8); opacity: .55; }
     .item-btn.on { outline: 3px solid #ff5fa2; outline-offset: 2px; }
     @media (max-height: 560px) { .items { flex-direction: row; } }
+    /* はじめの案内。後ろのデモが見えるよう上に寄せ、背景は薄く */
+    #intro { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center; padding: 10px; background: linear-gradient(rgba(255,240,248,.35), rgba(255,240,248,0) 70%); pointer-events: none; }
+    #intro.hidden { display: none; }
+    .intro-card {
+      pointer-events: auto; position: relative; width: min(94%, 420px); max-height: calc(100% - 12px); overflow-y: auto;
+      background: #fff; color: #5a3a4e; border-radius: 26px; border: 4px solid #ffb3d6;
+      box-shadow: 0 8px 0 #ffd1e6, 0 14px 30px rgba(217,85,143,.25); padding: 12px 14px 10px; text-align: center;
+    }
+    .intro-card.pop { animation: introPop .55s cubic-bezier(.2,1.6,.4,1) both; }
+    @keyframes introPop { 0% { transform: scale(.5) rotate(-6deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+    .intro-card::before, .intro-card::after { content: ''; position: absolute; width: 14px; height: 14px; background: #ffd93d; clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%); animation: twinkle 1.6s ease-in-out infinite; }
+    .intro-card::before { top: 10px; left: 12px; }
+    .intro-card::after { top: 16px; right: 14px; background: #7ee8fa; animation-delay: .8s; }
+    @keyframes twinkle { 0%, 100% { transform: scale(.6) rotate(0); opacity: .5; } 50% { transform: scale(1.2) rotate(45deg); opacity: 1; } }
+    .intro-title { margin: 6px 0 8px; font-size: 27px; font-weight: 900; color: #ff5fa2; letter-spacing: .02em; text-shadow: 0 3px 0 #ffd1e6; }
+    .intro-title span { display: inline-block; animation: hop 1.4s ease-in-out infinite; }
+    @keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-8px); } }
+    .intro-story { font-size: 15px; line-height: 1.75; margin: 4px 0 6px; }
+    .intro-h { margin: 6px 0 4px; font-size: 20px; font-weight: 900; color: #ff5fa2; }
+    .intro-sub { font-size: 12.5px; line-height: 1.5; margin: 0 0 6px; opacity: .85; }
+    .intro-card .adj { color: #5a3a4e; text-align: left; gap: 2px 8px; font-size: 13px; }
+    .intro-card .adj input[type=range] { height: 24px; }
+    .intro-card .adj-row2 { color: #5a3a4e; text-align: left; }
+    .intro-card .adj-row2 button { background: #fff0f7; color: #c2457f; border-color: #ffb3d6; }
+    .intro-dots { display: flex; justify-content: center; gap: 6px; margin: 8px 0 6px; }
+    .intro-dots i { width: 8px; height: 8px; border-radius: 50%; background: #ffd1e6; }
+    .intro-dots i.on { background: #ff7eb6; transform: scale(1.3); }
+    .intro-btns { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .ib { min-width: 90px; padding: 8px 16px; border-radius: 999px; border: 3px solid #ffb3d6; background: #fff; color: #d14a8b; font-size: 16px; font-weight: 800; }
+    .ib.main { background: linear-gradient(#ffb3d6, #ff7eb6); color: #fff; border-color: #fff; box-shadow: 0 4px 0 #d9558f; animation: nudge 1.8s ease-in-out infinite; }
+    @keyframes nudge { 0%, 80%, 100% { transform: scale(1); } 90% { transform: scale(1.07); } }
+    .mode-btns { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; }
+    .mode-btn { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 12px; border-radius: 18px; border: 3px solid #fff; color: #fff; font-weight: 900; animation: introPop .5s cubic-bezier(.2,1.6,.4,1) both; }
+    .mode-btn b { font-size: 19px; } .mode-btn small { font-size: 12px; font-weight: 700; opacity: .95; }
+    .mode-btn.easy { background: linear-gradient(#b8f2c9, #5fd68a); box-shadow: 0 4px 0 #33a862; }
+    .mode-btn.normal { background: linear-gradient(#ffd6a8, #ffa24d); box-shadow: 0 4px 0 #d97a1f; animation-delay: .08s; }
+    .mode-btn.hard { background: linear-gradient(#e2d4ff, #a184ff); box-shadow: 0 4px 0 #6f53d1; animation-delay: .16s; }
+    .mode-btn:active, .ib:active { transform: translateY(3px); box-shadow: none; }
   </style>
 </head>
 <body class="game">
@@ -73,6 +111,7 @@
         <button type="button" class="item-btn stop" id="btn-stop"><span class="ico">ストップ</span><span class="cnt">0</span></button>
         <button type="button" class="item-btn back" id="btn-back"><span class="ico">もどる</span><span class="cnt">0</span></button>
       </div>
+      <div id="intro" class="hidden"><div id="intro-card" class="intro-card"></div></div>
       <div id="help-sheet" class="sheet hidden">
         <div class="sheet-body">
           <h3>遊び方</h3>
@@ -95,7 +134,7 @@
           </ul>
           <h3>ボタンの調整</h3>
           <p style="font-size:13px;opacity:.8;margin:0 0 8px">下のボタンが動くので、見ながら合わせてください。この端末に残ります。</p>
-          <div class="adj">
+          <div id="adj-box"><div class="adj">
             <span>左右の幅</span><input type="range" id="adj-lrw" min="50" max="160" step="2"><output id="out-lrw"></output>
             <span>左右の高さ</span><input type="range" id="adj-lrh" min="44" max="96" step="2"><output id="out-lrh"></output>
             <span>左右のすき間</span><input type="range" id="adj-lrgap" min="0" max="80" step="2"><output id="out-lrgap"></output>
@@ -105,7 +144,7 @@
           <div class="adj-row2">
             <label><input type="checkbox" id="adj-swap"> ジャンプを左、左右を右にする</label>
             <button type="button" id="adj-reset">もとに戻す</button>
-          </div>
+          </div></div>
           <h3>操作</h3>
           <ul>
             <li>スマホ: 下の ◀ ▶ で動く、「ジャンプ」で跳ぶ（長く押すと高く跳ぶ）。右下の丸いボタンでアイテム。ボタンの大きさと位置は上の「ボタンの調整」で変えられる</li>
