@@ -432,6 +432,22 @@
     time += dt;
   }
 
+  function doRespawn(i) {
+    var rs = respawns[i];
+    respawns.splice(i, 1);
+    var np = addPlat(rs.z, rs.zi, 'crumble', rs.x, rs.y, rs.w, rs.h, rs.data);
+    np.wantProp = false; np.pop = 1;
+    puff(rs.x, rs.y, '#fff', 8);
+  }
+  // 戻り先の足もとの床が崩れて落ちていたら、すぐ元に戻す
+  function restoreFloorAt(x, y) {
+    var feet = y + 15;
+    for (var i = respawns.length - 1; i >= 0; i--) {
+      var rs = respawns[i];
+      if (Math.abs(rs.x - x) < rs.w / 2 + 14 && Math.abs((rs.y - rs.h / 2) - feet) < 24) doRespawn(i);
+    }
+  }
+
   function crumble(p) {
     var b = p.body;
     Composite.remove(world, b);
@@ -458,11 +474,8 @@
     if (air > 1 || fell > 1) { pl.squash = 0.4; puff(player.position.x, player.position.y + 15, '#fff', 4); }
     pl.landH = hNow; pl.airMinY = player.position.y;
     if (gb && (gb.plat || gb.label === 'floor' || gb.label === 'static')) {
-      // 崩れる床は戻り先にしない
-      if (!(gb.plat && gb.plat.kind === 'crumble')) {
-        lastSafe = { x: player.position.x, y: player.position.y };
-        safeRef = gb.plat && gb.plat.mv ? { p: gb.plat, ox: player.position.x - gb.position.x, oy: player.position.y - gb.position.y } : null;
-      }
+      lastSafe = { x: player.position.x, y: player.position.y };
+      safeRef = gb.plat && gb.plat.mv ? { p: gb.plat, ox: player.position.x - gb.position.x, oy: player.position.y - gb.position.y } : null;
       if (gb.plat && gb.plat.data && gb.plat.data.goal && !goalDone) onGoal();
     }
   }
@@ -524,10 +537,7 @@
       var rs = respawns[i];
       if (time < rs.at) continue;
       if (Math.abs(player.position.x - rs.x) < rs.w / 2 + 20 && Math.abs(player.position.y - rs.y) < 40) continue;
-      respawns.splice(i, 1);
-      var np = addPlat(rs.z, rs.zi, 'crumble', rs.x, rs.y, rs.w, rs.h, rs.data);
-      np.wantProp = false; np.pop = 1;
-      puff(rs.x, rs.y, '#fff', 8);
+      doRespawn(i);
     }
     // 遠く下に落ちた物を片付ける
     for (i = props.length - 1; i >= 0; i--) {
@@ -600,6 +610,7 @@
     frozen = [];
   }
   function warpTo(x, y, label) {
+    restoreFloorAt(x, y);
     puff(player.position.x, player.position.y, '#5fd68a', 10);
     Body.setPosition(player, { x: x, y: y - 4 });
     Body.setVelocity(player, { x: 0, y: 0 });
@@ -634,8 +645,6 @@
       backCool = BACK_COOL;
     } else {
       var gp = pl.ground.plat;
-      if (gp && gp.kind === 'crumble') { floatText(player.position.x, player.position.y - 40, 'くずれる床には たてられない', '#c2457f', 1); GameHub.audio.bad(); return; }
-      if (pl.ground.prop) { floatText(player.position.x, player.position.y - 40, 'ここには たてられない', '#c2457f', 1); GameHub.audio.bad(); return; }
       flag = { x: player.position.x, y: player.position.y };
       flagRef = gp && gp.mv ? { p: gp, ox: flag.x - gp.body.position.x, oy: flag.y - gp.body.position.y } : null;
       backCool = 0.6;
