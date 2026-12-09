@@ -1156,13 +1156,50 @@
   })();
 
   // ---------- 操作 ----------
-  function bindBtn(id, key) {
-    GameHub.holdButton(document.getElementById(id), function () {
-      input[key] = true;
-      if (key === 'j') { pl.jbuf = 0.14; pl.pressT = time; }
-    }, function () { input[key] = false; });
+  // 指の操作は「いま画面に触れている指の一覧」から毎回押し状態を決め直す。
+  // iPhone の Safari はボタンごとの pointerup / touchend を取りこぼすことがあり（ずっと押されたまま）、
+  // 2 本目の指で 1 本目が cancel されること（ジャンプ中に ◀▶ が効かない）もあるため。
+  var padBtns = { l: document.getElementById('btn-l'), r: document.getElementById('btn-r'), j: document.getElementById('btn-j') };
+  var padArea = document.querySelector('.app-controls');
+  var touchHeld = { l: false, r: false, j: false };
+  function setHeld(k, on) {
+    if (touchHeld[k] === on) return;
+    touchHeld[k] = on;
+    padBtns[k].classList.toggle('pressed', on);
+    input[k] = on;
+    if (on && k === 'j') { pl.jbuf = 0.14; pl.pressT = time; }
   }
-  bindBtn('btn-l', 'l'); bindBtn('btn-r', 'r'); bindBtn('btn-j', 'j');
+  function padFromTouches(list) {
+    var want = { l: false, r: false, j: false }, rects = {}, k;
+    for (k in padBtns) rects[k] = padBtns[k].getBoundingClientRect();
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i], best = null, bd = 1e9;
+      for (k in rects) {
+        var b = rects[k], m = 10;
+        if (t.clientX < b.left - m || t.clientX > b.right + m || t.clientY < b.top - m * 2 || t.clientY > b.bottom + m) continue;
+        var d = Math.abs(t.clientX - (b.left + b.right) / 2);
+        if (d < bd) { bd = d; best = k; }
+      }
+      if (best) want[best] = true;
+    }
+    for (k in want) setHeld(k, want[k]);
+  }
+  function padTouch(e) {
+    if (e.cancelable) e.preventDefault();
+    padFromTouches(e.touches);
+  }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (ev) { padArea.addEventListener(ev, padTouch, { passive: false }); });
+  // 取りこぼしの保険: 画面のどこかで指が離れたら、残っている指で決め直す
+  document.addEventListener('touchend', function (e) { padFromTouches(e.touches); }, true);
+  document.addEventListener('touchcancel', function (e) { padFromTouches(e.touches); }, true);
+  // マウス（PC）はボタンごと
+  Object.keys(padBtns).forEach(function (k) {
+    var b = padBtns[k];
+    b.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') return; b.setPointerCapture && b.setPointerCapture(e.pointerId); setHeld(k, true); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function (e) { if (e.pointerType === 'mouse') setHeld(k, false); }); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+  function padReleaseAll() { setHeld('l', false); setHeld('r', false); setHeld('j', false); }
   document.addEventListener('keydown', function (e) { if (e.key === 'q' || e.key === 'Q') startSlow(); if (e.key === 'e' || e.key === 'E') startStop(); if (e.key === 'r' || e.key === 'R') useBack(); if (e.key === 'f' || e.key === 'F') startJump2(); });
   var keyMap = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ' ': 'j', ArrowUp: 'j', w: 'j', W: 'j' };
   document.addEventListener('keydown', function (e) {
@@ -1172,7 +1209,7 @@
     input[k] = true;
   });
   document.addEventListener('keyup', function (e) { var k = keyMap[e.key]; if (k) input[k] = false; });
-  window.addEventListener('blur', function () { input.l = input.r = input.j = false; });
+  window.addEventListener('blur', function () { padReleaseAll(); input.l = input.r = input.j = false; });
 
   // ---------- 始める ----------
   function start(fresh) {
@@ -1360,7 +1397,7 @@
   layout();
   start(false);
   var loop = GameHub.loop(update, draw);
-  GameHub.pauseWhenHidden(function () { save(); loop.pause(true); input.l = input.r = input.j = false; bgmPause(true, 'hide'); }, function () { loop.pause(false); bgmPause(false, 'hide'); });
+  GameHub.pauseWhenHidden(function () { save(); loop.pause(true); padReleaseAll(); input.l = input.r = input.j = false; bgmPause(true, 'hide'); }, function () { loop.pause(false); bgmPause(false, 'hide'); });
   loop.start();
   window.addEventListener('focus', function () { if (!document.hidden) { loop.pause(false); bgmPause(false, 'hide'); } });
 
