@@ -172,7 +172,7 @@
     if (opt.volume != null) setVolume(opt.volume);
     if (opt.loop != null) state.loop = !!opt.loop;
     if (opt.rate) state.rate = opt.rate;
-    state.onEnd = opt.onEnd || state.onEnd;
+    state.onEnd = opt.onEnd || null;
     hardStop();
     state.id = id; state.playing = true;
     songOut = ctx.createGain(); songOut.connect(master);
