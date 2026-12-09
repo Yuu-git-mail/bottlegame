@@ -31,7 +31,8 @@
     .chip { border: 2px solid #ffd1e6; background: #fff; color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
     .chip.on { background: var(--pink); border-color: var(--pink); color: #fff; }
     input[type=range] { flex: 1; min-width: 120px; accent-color: var(--pink); }
-    .opts { margin-top: 8px; }
+    .insts-row { justify-content: center; } .insts-row .chips { justify-content: center; }
+    .opts { margin-top: 4px; }
     .opts summary { font-size: 13px; font-weight: 800; color: var(--pink-d); cursor: pointer; list-style: none; text-align: center; padding: 4px; }
     .opts summary::before { content: '▼ '; font-size: 10px; } .opts[open] summary::before { content: '▲ '; }
     .ctl .mute { width: auto; height: 40px; border-radius: 12px; font-size: 13px; padding: 0 10px; }
@@ -68,8 +69,8 @@
           <button type="button" id="b-next" aria-label="つぎの曲">▶▶</button>
           <button type="button" class="mute" id="mute">けす</button>
         </div>
-        <details class="opts" id="opts"><summary id="opts-sum">おと・ながしかた・おおきさ</summary>
-        <div class="row"><span>おと</span><div class="chips" id="insts"></div></div>
+        <div class="row insts-row"><div class="chips" id="insts"></div></div>
+        <details class="opts" id="opts"><summary id="opts-sum">ながしかた・おおきさ</summary>
         <div class="row"><span>ながしかた</span><div class="chips" id="modes"></div></div>
         <div class="row"><span>おおきさ</span><input type="range" id="vol" min="0" max="100"></div>
         <div class="row"><label><input type="checkbox" id="awake"> 画面をつけたままにする（ながしっぱなし用）</label></div>
@@ -140,7 +141,7 @@
       chips(document.getElementById('filters'), [['all', 'ぜんぶ'], ['pd', 'クラシック・みんよう'], ['original', 'オリジナル']].concat(Object.keys(tags).map(function (t) { return [t, '#' + t]; })), cfg.filter, function (k) {
         cfg.filter = k; set('filter', k); render();
       });
-      document.getElementById('opts-sum').textContent = Music.INST[cfg.inst].name + ' ・ ' + { one: '1きょく くりかえし', order: 'じゅんばん', shuffle: 'シャッフル' }[cfg.mode] + ' ・ おおきさ ' + cfg.vol;
+      document.getElementById('opts-sum').textContent = { one: '1きょく くりかえし', order: 'じゅんばん', shuffle: 'シャッフル' }[cfg.mode] + ' ・ おおきさ ' + cfg.vol;
       var m = document.getElementById('mute'); m.classList.toggle('on', cfg.muted); m.textContent = cfg.muted ? 'けしてる' : 'けす';
     }
     function render() {
